@@ -4,6 +4,14 @@ All notable changes to MrTyper. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-11-28
+
+A fix for the window staying hidden at launch.
+
+### Fixed
+
+- **MrTyper could open only in the tray**, with its window hidden until opened from the tray menu. The window starts hidden and waited for an animation frame before showing itself, which a hidden webview may never run. It is now shown directly, on every platform. Reproduced on Linux (WebKitGTK); also reported on Windows and macOS, where the cause is not yet confirmed.
+
 ## [2.6.0] - 2026-11-28
 
 Low detail while typing, a quieter engine, and a Graphite & Yellow installer.
@@ -204,7 +212,8 @@ The redesign release, and the first with macOS and Linux apps. Ready-made instal
 
 Initial release: a Windows app with a liquid-glass interface, the human-cadence typing engine, presets, global hotkeys, the tray, and an NSIS installer.
 
-[Unreleased]: https://github.com/dyingfunds/MrTyper/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/dyingfunds/MrTyper/compare/v2.6.1...HEAD
+[2.6.1]: https://github.com/dyingfunds/MrTyper/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/dyingfunds/MrTyper/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/dyingfunds/MrTyper/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/dyingfunds/MrTyper/compare/v2.3.0...v2.4.0

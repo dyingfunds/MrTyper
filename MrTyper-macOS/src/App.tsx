@@ -312,10 +312,10 @@ function App() {
 
   useEffect(() => {
     if (!ready) return;
-    const frame = requestAnimationFrame(() => {
-      void showWindow();
-    });
-    return () => cancelAnimationFrame(frame);
+    // The window starts hidden on every platform, so this must not wait for an
+    // animation frame: a webview may run none while hidden (WebKitGTK doesn't),
+    // and the window would then never be shown.
+    void showWindow().catch(() => undefined);
   }, [ready]);
 
   /* ---------------------------------------------------------------- */
