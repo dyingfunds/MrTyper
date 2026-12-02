@@ -65,7 +65,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIzMjE3MzQxNDM1RjUyNTIKUldSU1VsOURRWE1oczdtaG9EOGJNdll2a2dpSlBrWlZMUnc3UnUwaDAyUDZoNHNMcFdVeEFaaG8K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI5QzVFNURGRTVGQ0I0REIKUldUYnRQemwzK1hGdWJWdG1rYjFxaXVOc2Zrc3B1Y1BpVzlLK3hLMWFzMGNELzl0dWNwLzEzeFYK",
       "endpoints": [
         "https://github.com/dyingfunds/MrTyper/releases/latest/download/latest.json"
       ]
