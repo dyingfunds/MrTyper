@@ -4,6 +4,15 @@ All notable changes to MrTyper. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-01
+
+A new signing key for updates. **Install this version by hand once**; updates work automatically again from here.
+
+### Changed
+
+- **Updates are signed with a new key.** Copies of 2.6.1 and earlier only accept updates signed with the old key, so they can't update to 2.7.0 by themselves. Download and install 2.7.0 from the release page once; later versions update in the app as before.
+- **The repository was recreated.** Releases before 2.7.0 are no longer on GitHub.
+
 ## [2.6.1] - 2026-11-28
 
 A fix for the window staying hidden at launch.

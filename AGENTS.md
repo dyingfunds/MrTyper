@@ -163,7 +163,7 @@ The in-app updater needs every release to be signed:
 
 - **Secrets.** The repository must have the Actions secrets `TAURI_SIGNING_PRIVATE_KEY` (the contents of the private key file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The matching public key is in `plugins.updater.pubkey` of all three `tauri.conf.json` files. The private key stays with the maintainer and is never committed.
 - **What CI does with them.** With the secret present, the Windows, Linux and macOS jobs build with `createUpdaterArtifacts` on, which adds a `.sig` beside the NSIS installer, the AppImage and `MrTyper.app.tar.gz`. The release job runs `scripts/make-update-manifest.mjs` to fold those into `latest.json`, which installed apps fetch from `releases/latest/download/latest.json`. Without the secret, builds still work but have no update files.
-- **Never lose or rotate the key casually.** Installed copies only accept updates signed by the key they shipped with. A new key means everyone has to reinstall by hand once.
+- **Never lose or rotate the key casually.** Installed copies only accept updates signed by the key they shipped with. A new key means everyone has to reinstall by hand once. (The key was replaced in 2.7.0, when the repository was recreated.)
 
 1. `node scripts/bump-version.mjs x.y.z`, then add the release notes to `CHANGELOG.md`, moving them out of Unreleased. Refresh the Cargo.lock files with `cargo update -w --offline --manifest-path <app>/src-tauri/Cargo.toml` (no build needed).
 2. Commit, push to `main`, then `git tag -a vx.y.z -m "MrTyper x.y.z"` and `git push origin vx.y.z`.
