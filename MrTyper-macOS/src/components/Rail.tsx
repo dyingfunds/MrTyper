@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Keyboard, Library, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { CircleHelp, Keyboard, Library, Moon, SlidersHorizontal, Sun } from "lucide-react";
 import { memo } from "react";
 import { springSnappy } from "../lib/motion";
 import { cn } from "../lib/utils";
@@ -18,6 +18,9 @@ interface RailProps {
   theme: ResolvedTheme;
   onChange: (tab: TabId) => void;
   onToggleTheme: () => void;
+  onStartTour: () => void;
+  /** The tour waits while a session runs. */
+  tourDisabled: boolean;
 }
 
 export const Rail = memo(function Rail({
@@ -25,6 +28,8 @@ export const Rail = memo(function Rail({
   theme,
   onChange,
   onToggleTheme,
+  onStartTour,
+  tourDisabled,
 }: RailProps) {
   return (
     <nav className="rail" aria-label="MrTyper sections">
@@ -39,6 +44,7 @@ export const Rail = memo(function Rail({
               role="tab"
               aria-selected={isActive}
               aria-controls={`panel-${tab.id}`}
+              data-tour={`tab-${tab.id}`}
               title={`${tab.label} (Ctrl+${index + 1})`}
               className={cn("rail-button", isActive && "is-active")}
               onClick={() => onChange(tab.id)}
@@ -58,6 +64,18 @@ export const Rail = memo(function Rail({
       </div>
 
       <div className="rail-spacer" />
+
+      <button
+        type="button"
+        className="rail-tool"
+        aria-label="Take the tour"
+        title={tourDisabled ? "Take the tour (after this session)" : "Take the tour"}
+        data-tour="tour-button"
+        disabled={tourDisabled}
+        onClick={onStartTour}
+      >
+        <CircleHelp size={16} strokeWidth={1.8} />
+      </button>
 
       <button
         type="button"

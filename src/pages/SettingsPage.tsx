@@ -1,6 +1,7 @@
 import { AnimatePresence, motion as m } from "framer-motion";
 import {
   AlertTriangle,
+  Compass,
   Download,
   Globe,
   Info,
@@ -81,6 +82,7 @@ interface SettingsPageProps {
   onSettingsChange: (patch: Partial<AppSettings>) => void;
   onResetSettings: () => void;
   onEmergencyStop: () => void;
+  onReplayTour: () => void;
 }
 
 const themeOptions: Array<{ id: ThemeChoice; label: string; icon: typeof Monitor }> = [
@@ -125,16 +127,23 @@ function Section({
   title,
   description,
   badge,
+  tour,
   children,
 }: {
   index: number;
   title: string;
   description: string;
   badge?: ReactNode;
+  /** A `data-tour` anchor for the first-run tour. */
+  tour?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="settings-section rise" style={{ "--i": index } as CSSProperties}>
+    <section
+      className="settings-section rise"
+      style={{ "--i": index } as CSSProperties}
+      data-tour={tour}
+    >
       <div className="settings-aside">
         <h2>{title}</h2>
         <p>{description}</p>
@@ -564,6 +573,7 @@ export const SettingsPage = memo(function SettingsPage({
   onSettingsChange,
   onResetSettings,
   onEmergencyStop,
+  onReplayTour,
 }: SettingsPageProps) {
   const typing = settings.typing;
   const [resetOpen, setResetOpen] = useState(false);
@@ -786,6 +796,7 @@ export const SettingsPage = memo(function SettingsPage({
         <Section
           index={2}
           title="Shortcuts"
+          tour="settings-shortcuts"
           description="Global keys that work while MrTyper is in the background."
           badge={
             <span className="tag">
@@ -855,6 +866,7 @@ export const SettingsPage = memo(function SettingsPage({
         <Section
           index={4}
           title="Safety"
+          tour="settings-safety"
           description="Ways to stop a session the instant something looks wrong."
           badge={
             <span className="tag tag-accent">
@@ -1287,6 +1299,14 @@ export const SettingsPage = memo(function SettingsPage({
             title="Private"
             description="No accounts and no analytics. The update check is the only network request, and you can turn it off above. Settings live in a single JSON file in your app config folder."
           />
+          <Row
+            title="Tour"
+            description="A short walk through the basics, the same one shown the first time MrTyper opens."
+          >
+            <Button icon={Compass} onClick={onReplayTour} disabled={running}>
+              Replay the tour
+            </Button>
+          </Row>
         </Section>
 
         <div className="about-line">
