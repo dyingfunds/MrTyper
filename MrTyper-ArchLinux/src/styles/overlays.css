@@ -448,3 +448,168 @@
   background: var(--surface-4);
   color: var(--text);
 }
+
+/* ------------------------------------------------------------------ */
+/*  First-run tour                                                     */
+/* ------------------------------------------------------------------ */
+
+/* Below the title bar, so the window can still be moved and closed. */
+.tour-layer {
+  position: absolute;
+  inset: 40px 0 0;
+  z-index: 75;
+  overflow: hidden;
+}
+
+/* The hole: one huge shadow is the scrim, so no blur or extra layers. */
+.tour-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: calc(var(--radius-panel) + 4px);
+  box-shadow:
+    0 0 0 1.5px var(--accent-line),
+    0 0 0 9999px var(--scrim);
+  pointer-events: none;
+  transition:
+    transform 0.34s var(--ease-out),
+    width 0.34s var(--ease-out),
+    height 0.34s var(--ease-out),
+    box-shadow 0.2s ease;
+}
+
+.tour-spot.is-empty {
+  box-shadow:
+    0 0 0 0 transparent,
+    0 0 0 9999px var(--scrim);
+}
+
+.tour-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-panel);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-pop);
+  transition: transform 0.34s var(--ease-out);
+}
+
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+
+.tour-close.icon-btn {
+  width: 26px;
+  height: 26px;
+  margin-right: -6px;
+}
+
+.tour-content {
+  margin-top: 6px;
+  animation: tour-in 0.28s var(--ease-out);
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.tour-title {
+  font-family: var(--font-display);
+  font-stretch: 80%;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.tour-body {
+  margin-top: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tour-tip {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tour-tip svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-3);
+}
+
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.tour-count {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tour-meter {
+  display: block;
+  width: 64px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--track);
+}
+
+.tour-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-3);
+  transition: width 0.3s var(--ease-out);
+}
+
+.tour-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.tour-skip.btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.tour-skip.btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}

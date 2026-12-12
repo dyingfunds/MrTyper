@@ -18,6 +18,7 @@ Pick the file for your system below. Everything is ready to use, so you don't ne
 - **Start typing:** paste a script, press **Start typing** (or F8), then click into the app you want to type into during the countdown. **Esc** stops instantly.
 - **macOS:** MrTyper isn't notarised by Apple, so you have to allow the first launch: on macOS 15 Sequoia and later, use **Open Anyway** in **System Settings → Privacy & Security** (right-click → Open no longer works there); on older versions, right-click → Open. It also needs Accessibility access to type into other apps.
 - **Updates:** MrTyper checks for new versions when it opens and offers to install them; nothing installs until you click Update. **Coming from 2.6.1 or earlier, install this version by hand once:** updates are now signed with a new key, which older copies don't recognise.
+- **New in 2.8.0:** a short first-run tour that walks new users through the app. Take it again any time with the **?** button in the side rail.
 - **New in 2.7.0:** updates are signed with a new key. Nothing else changes in the app.
 - **Formatting in Google Docs:** write `{{bold}}`, `{{h1}}`, `{{bigger}}`, `{{bullets}}` and more in a script and MrTyper presses the shortcut instead of typing it.
 - **New in 2.6.1:** a fix for MrTyper opening only in the tray with its window hidden (confirmed on Linux; the same fix is included on Windows and macOS).

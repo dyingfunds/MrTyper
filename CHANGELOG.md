@@ -4,6 +4,14 @@ All notable changes to MrTyper. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-11
+
+A short tour for new users.
+
+### Added
+
+- **A first-run tour.** The first time MrTyper opens after installing, a short walkthrough spotlights each part of the app in turn: the script and its tools, tempo, humanize, starting and stopping a run, presets, shortcuts and the safety settings. Skip it with Esc, move with the arrow keys, and take it again any time with the new ? button at the bottom of the side rail, or from Setup → About. People updating from an earlier version aren't shown it.
+
 ## [2.7.0] - 2026-12-01
 
 A new signing key for updates. **Install this version by hand once**; updates work automatically again from here.

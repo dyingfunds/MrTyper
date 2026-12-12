@@ -12,6 +12,7 @@ import { Logo } from "./components/Logo";
 import { Rail, TAB_ORDER } from "./components/Rail";
 import { TitleBar } from "./components/TitleBar";
 import { ToastHost } from "./components/ToastHost";
+import { Tour } from "./components/Tour";
 import { UpdateBanner } from "./components/UpdateBanner";
 import {
   bootstrap,
@@ -57,6 +58,7 @@ import {
   uniquePresetName,
 } from "./lib/presetFiles";
 import { pageEnter, pageExit, springSoft } from "./lib/motion";
+import { isFirstLaunch, markTourSeen, recordExistingInstall } from "./lib/tour";
 import {
   REDUCED_MOTION_QUERY,
   applyEditorLook,
@@ -163,6 +165,7 @@ function App() {
   );
   const [update, setUpdate] = useState<UpdateState>(INITIAL_UPDATE_STATE);
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
 
   const skipSettingsSave = useRef(true);
   const skipTextSave = useRef(true);
@@ -649,6 +652,32 @@ function App() {
   }, [ready]);
 
   /* ---------------------------------------------------------------- */
+  /* First-run tour                                                    */
+  /* ---------------------------------------------------------------- */
+
+  useEffect(() => {
+    if (!ready) return;
+    recordExistingInstall();
+    if (!isFirstLaunch()) return;
+    // Let the boot screen fade first.
+    const timer = setTimeout(() => setTourOpen(true), 450);
+    return () => clearTimeout(timer);
+  }, [ready]);
+
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    markTourSeen();
+    setTab("type");
+  }, [setTab]);
+
+  const replayTour = useCallback(() => setTourOpen(true), []);
+
+  // A session started from a hotkey or the tray ends the tour.
+  useEffect(() => {
+    if (tourOpen && engine.phase !== "idle") closeTour();
+  }, [closeTour, engine.phase, tourOpen]);
+
+  /* ---------------------------------------------------------------- */
   /* Updates                                                           */
   /* ---------------------------------------------------------------- */
 
@@ -1021,6 +1050,8 @@ function App() {
               theme={resolvedTheme}
               onChange={setTab}
               onToggleTheme={handleToggleTheme}
+              onStartTour={replayTour}
+              tourDisabled={isRunning}
             />
             <main className="main">
               <AnimatePresence initial={false} custom={direction}>
@@ -1088,6 +1119,7 @@ function App() {
                       onSettingsChange={updateSettings}
                       onResetSettings={handleResetSettings}
                       onEmergencyStop={handleEmergencyStop}
+                      onReplayTour={replayTour}
                     />
                   ) : null}
                 </motion.div>
@@ -1132,6 +1164,19 @@ function App() {
             busy={isRunning}
             onInstall={handleInstallUpdate}
             onDismiss={dismissUpdate}
+          />
+        ) : null}
+        {ready ? (
+          <Tour
+            open={tourOpen}
+            context={{
+              hotkeyStart: settings.hotkeyStart,
+              hotkeyPause: settings.hotkeyPause,
+              startDelaySecs: settings.typing.startDelaySecs,
+              stopOnEsc: settings.stopOnEsc,
+            }}
+            onTabChange={setTab}
+            onClose={closeTour}
           />
         ) : null}
         <ToastHost toasts={toasts} onDismiss={dismissToast} />

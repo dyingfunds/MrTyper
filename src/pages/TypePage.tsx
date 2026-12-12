@@ -516,6 +516,7 @@ const Stage = memo(function Stage({
   return (
     <section
       className={cn("panel stage rise", !isIdle && "is-live", dropping && "is-dropping")}
+      data-tour="script"
       style={{ "--i": 0 } as CSSProperties}
       aria-label="Script"
       onDragEnter={handleDragEnter}
@@ -557,7 +558,7 @@ const Stage = memo(function Stage({
           )}
         </div>
 
-        <div className="stage-actions">
+        <div className="stage-actions" data-tour="script-tools">
           <IconButton
             label="Open a file (.txt, .md, .docx)"
             onClick={() => fileInputRef.current?.click()}
@@ -773,7 +774,7 @@ const Deck = memo(function Deck({
       style={{ "--i": 1 } as CSSProperties}
       aria-label="Session controls"
     >
-      <section className="deck-section">
+      <section className="deck-section" data-tour="tempo">
         <div className="deck-head">
           <span className="label">Tempo</span>
           <span className="tag num">
@@ -925,7 +926,7 @@ const Deck = memo(function Deck({
         </div>
       </section>
 
-      <section className="deck-section">
+      <section className="deck-section" data-tour="humanize">
         <div className="deck-head">
           <span className="label">Humanize</span>
           <button type="button" className="deck-link" onClick={onOpenSettings}>
@@ -1114,6 +1115,7 @@ const Transport = memo(function Transport({
   return (
     <footer
       className="panel transport rise"
+      data-tour="transport"
       style={{ "--i": 2, "--progress": progress } as CSSProperties}
       aria-label="Transport"
     >
@@ -1124,7 +1126,7 @@ const Transport = memo(function Transport({
         <span className="transport-flash" aria-hidden="true" />
       ) : null}
 
-      <div className="transport-main">
+      <div className="transport-main" data-tour="start">
         <AnimatePresence mode="popLayout" initial={false}>
           {isIdle ? (
             <motion.div

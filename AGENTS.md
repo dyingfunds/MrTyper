@@ -96,6 +96,7 @@ Engine → UI events:
 - **`MiniBar.tsx`** is the mini window's UI. `main.tsx` renders it instead of `App` when the window label is `mini` (or `?view=mini` in a browser preview).
 - **`lib/updates.ts`** wraps the updater, process and opener plugins. The update check runs once on launch (if enabled) and installs only when the user clicks Update.
 - **`components/ui/NumberField.tsx`** is the click-to-type value next to every slider. Use it for any new slider.
+- **`components/Tour.tsx`** is the first-run tour; its steps and the "seen" flag are in **`lib/tour.ts`**. Each step spotlights an element by its `data-tour` attribute (on the stage, deck sections, transport, rail buttons, the rail's ? button and two Setup sections), so keep those attributes when moving controls, and update a step's wording when the control it describes changes. A fresh install is one with neither the tour key nor the UI prefs key in webview storage, so updating users skip it; the ? button in the rail and Setup → About replay it.
 
 Performance rules. They're why the UI stays smooth at 300 WPM; keep them:
 - **Keystrokes never become React state.** `typing-keystroke` goes to `lib/liveBus.ts`, which `CadenceScope` (a canvas) and `LiveScript` read directly.
