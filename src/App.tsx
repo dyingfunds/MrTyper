@@ -16,10 +16,12 @@ import { Tour } from "./components/Tour";
 import { UpdateBanner } from "./components/UpdateBanner";
 import {
   bootstrap,
+  closeBrowser,
   deletePreset,
   emergencyStop,
   exportPresetsFile,
   friendlyError,
+  getBrowserStatus,
   getEngineStatus,
   hideWindow,
   isTauri,
@@ -28,6 +30,8 @@ import {
   onBackendEvent,
   onWindowGeometryChange,
   onWindowMaximizeChange,
+  openBrowser,
+  openBrowserDownload,
   pauseTyping,
   readWindowBounds,
   renamePreset,
@@ -40,6 +44,7 @@ import {
   setAlwaysOnTop,
   setBackdropTheme,
   showWindow,
+  signInBrowser,
   startTyping,
   stopTyping,
   toggleMaximizeWindow,
@@ -85,6 +90,7 @@ import { TypePage } from "./pages/TypePage";
 import type {
   AppSettings,
   BackendEvents,
+  BrowserStatus,
   FinishReason,
   LiveEngineState,
   Preset,
@@ -100,6 +106,7 @@ import type {
 const EMPTY_ENGINE: LiveEngineState = {
   phase: "idle",
   held: false,
+  notice: null,
   countdown: null,
   typed: 0,
   total: 0,
@@ -107,6 +114,13 @@ const EMPTY_ENGINE: LiveEngineState = {
   etaSecs: null,
   elapsedMs: 0,
   runId: null,
+};
+
+const CLOSED_BROWSER: BrowserStatus = {
+  state: "closed",
+  tab: null,
+  ready: false,
+  message: null,
 };
 
 type Notify = (
@@ -166,6 +180,7 @@ function App() {
   const [update, setUpdate] = useState<UpdateState>(INITIAL_UPDATE_STATE);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [browser, setBrowser] = useState<BrowserStatus>(CLOSED_BROWSER);
 
   const skipSettingsSave = useRef(true);
   const skipTextSave = useRef(true);
@@ -285,6 +300,7 @@ function App() {
             setEngine({
               phase: status.phase,
               held: false,
+              notice: null,
               countdown: status.countdown,
               typed: status.typed,
               total: status.total,
@@ -369,7 +385,7 @@ function App() {
           setEngine((current) =>
             current.phase === "idle"
               ? current
-              : { ...current, phase: "idle", held: false, countdown: null },
+              : { ...current, phase: "idle", held: false, notice: null, countdown: null },
           );
           return;
         }
@@ -387,6 +403,7 @@ function App() {
             ...base,
             phase: payload.phase,
             held: payload.phase === "paused" && Boolean(payload.held),
+            notice: payload.phase === "paused" ? (payload.notice ?? null) : null,
             countdown: payload.countdown,
             runId: payload.runId,
             total: payload.total,
@@ -434,6 +451,7 @@ function App() {
           ...current,
           phase: "idle",
           held: false,
+          notice: null,
           countdown: null,
           runId: payload.runId,
           typed: payload.typed,
@@ -480,6 +498,7 @@ function App() {
             );
         }
       },
+      "browser-status": (payload) => setBrowser(payload),
       "mrtyper-toast": notifyBackendToast,
     };
 
@@ -802,6 +821,44 @@ function App() {
     }
   }, [notify]);
 
+  const browserMissing = settings.typingTarget === "browser" && browser.state === "notInstalled";
+  useEffect(() => {
+    if (!ready || !PLATFORM.browserTarget) return;
+    const refresh = () =>
+      void getBrowserStatus()
+        .then(setBrowser)
+        .catch(() => undefined);
+    refresh();
+    // Notice the browser being installed while MrTyper is open.
+    if (!browserMissing) return;
+    const timer = setInterval(refresh, 2000);
+    return () => clearInterval(timer);
+  }, [ready, browserMissing]);
+
+  const runBrowserAction = useCallback(
+    async (action: () => Promise<void>) => {
+      try {
+        await action();
+      } catch (error) {
+        notify("error", "Browser trouble", friendlyError(error));
+      }
+    },
+    [notify],
+  );
+  const handleOpenBrowser = useCallback(() => void runBrowserAction(openBrowser), [runBrowserAction]);
+  const handleGetBrowser = useCallback(
+    () => void runBrowserAction(openBrowserDownload),
+    [runBrowserAction],
+  );
+  const handleSignInBrowser = useCallback(
+    () => void runBrowserAction(signInBrowser),
+    [runBrowserAction],
+  );
+  const handleCloseBrowser = useCallback(
+    () => void runBrowserAction(closeBrowser),
+    [runBrowserAction],
+  );
+
   const handlePauseResume = useCallback(async () => {
     try {
       if (enginePhaseRef.current === "paused") {
@@ -1028,6 +1085,9 @@ function App() {
   }, [notify]);
 
   const isRunning = engine.phase !== "idle";
+  const inBrowser = settings.typingTarget === "browser";
+  // A browser session never claims Esc: it runs while other apps are in use.
+  const escStops = settings.stopOnEsc && !inBrowser;
   const isCounting = ready && engine.phase === "countdown";
 
   return (
@@ -1037,7 +1097,7 @@ function App() {
           maximized={maximized}
           hotkeyStart={settings.hotkeyStart}
           hotkeyPause={settings.hotkeyPause}
-          stopOnEsc={settings.stopOnEsc}
+          stopOnEsc={escStops}
           onMinimize={handleMinimize}
           onMaximize={handleMaximize}
           onClose={handleClose}
@@ -1081,6 +1141,12 @@ function App() {
                       onStop={handleStop}
                       onPauseResume={handlePauseResume}
                       onOpenSettings={openSettings}
+                      browser={browser}
+                      onSettingsChange={updateSettings}
+                      onOpenBrowser={handleOpenBrowser}
+                      onSignInBrowser={handleSignInBrowser}
+                      onCloseBrowser={handleCloseBrowser}
+                      onGetBrowser={handleGetBrowser}
                       notify={notify}
                     />
                   ) : null}
@@ -1154,7 +1220,8 @@ function App() {
           open={isCounting}
           countdown={engine.countdown}
           total={settings.typing.startDelaySecs}
-          stopOnEsc={settings.stopOnEsc}
+          stopOnEsc={escStops}
+          inBrowser={inBrowser}
           onCancel={handleStop}
         />
         {ready ? (

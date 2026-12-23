@@ -11,6 +11,88 @@
   padding: 12px;
 }
 
+/* Where to type: a slim bar under the stage, so the deck keeps its height. */
+.type-page.has-target {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+.type-page.has-target .deck {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+
+.target-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 7px 10px 7px 7px;
+}
+
+.target-bar .segmented {
+  flex: none;
+}
+
+.target-bar .segmented-option {
+  height: 28px;
+  padding: 0 11px;
+}
+
+.target-bar .segmented-option:disabled {
+  cursor: default;
+}
+
+.target-status {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Two lines at most; the tooltip has the rest. */
+.target-status > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.target-status .led.is-ok {
+  background: var(--accent-mark);
+}
+
+.target-status .led.is-warn {
+  background: var(--warn);
+}
+
+.target-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+/* No room for the status beside the buttons: give it a line of its own. */
+@media (max-width: 1120px) {
+  .target-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .target-status {
+    flex-basis: 100%;
+    order: 1;
+    padding: 0 4px 1px;
+  }
+
+  .target-actions {
+    margin-left: auto;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /*  Stage                                                              */
 /* ------------------------------------------------------------------ */

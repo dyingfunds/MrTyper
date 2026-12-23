@@ -877,7 +877,9 @@ export const SettingsPage = memo(function SettingsPage({
         >
           <Row
             title="Escape stops instantly"
-            description="Esc is registered system-wide only while a session is running."
+            description={`Esc is registered system-wide only while a session is running.${
+              PLATFORM.browserTarget ? " Not used when typing into the browser window." : ""
+            }`}
           >
             <Toggle
               checked={settings.stopOnEsc}
@@ -887,7 +889,9 @@ export const SettingsPage = memo(function SettingsPage({
           </Row>
           <Row
             title="Stop when focus leaves"
-            description="End the run if another window takes focus mid-session."
+            description={`End the run if another window takes focus mid-session.${
+              PLATFORM.browserTarget ? " Not used when typing into the browser window." : ""
+            }`}
           >
             <Toggle
               checked={settings.stopOnFocusLoss}
@@ -1297,7 +1301,11 @@ export const SettingsPage = memo(function SettingsPage({
           />
           <Row
             title="Private"
-            description="No accounts and no analytics. The update check is the only network request, and you can turn it off above. Settings live in a single JSON file in your app config folder."
+            description={`No accounts and no analytics. The update check is the only network request MrTyper makes, and you can turn it off above. Settings live in a single JSON file in your app config folder.${
+              PLATFORM.browserTarget
+                ? " The browser window has its own profile on this computer, and MrTyper reaches it over a private connection no other program can join."
+                : ""
+            }`}
           />
           <Row
             title="Tour"

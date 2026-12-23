@@ -4,6 +4,22 @@ All notable changes to MrTyper. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-23
+
+Typing in the background, on Windows.
+
+### Added
+
+- **Type into a browser window while you use other apps** (Windows, with Brave). Choose **Browser window** on the Type page and MrTyper opens its own browser, with its own profile, and types into it even when it's covered, on another monitor or minimized. It locks onto one tab and pauses with a reason if that tab closes, reloads, changes page or loses its text cursor. After a lost connection it pauses instead of sending the last key again.
+- The PC stays awake during a browser run.
+- Without Brave, Browser window shows a **Get Brave** button, and MrTyper notices by itself once Brave is installed.
+
+### Changed
+
+- **New colour palettes:** Navy & Blue, Charcoal & Green, Midnight & Purple, Navy & Orange, and Black & Red replace Bougainvillea, Cocoa & Sky and Sage & Tomato. Graphite & Yellow is still the default, and anyone using a removed palette goes back to it. Your own palettes are kept.
+- **Esc and "Stop when focus leaves" don't apply to browser runs,** since you're expected to be in another app. The start and pause shortcuts and the mini window work as before. Typing into the active window hasn't changed.
+- **Windows only.** The macOS and Linux apps stay on 2.8.0 and aren't offered this update; their 2.8.0 installers are published again with the release. `scripts/check-platform-sync.mjs` lists the files held back there, and `bump-version.mjs --windows-only` makes a release like this one.
+
 ## [2.8.0] - 2026-12-11
 
 A short tour for new users.

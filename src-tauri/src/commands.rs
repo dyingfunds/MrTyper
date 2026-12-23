@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 
+use crate::browser::{BrowserHub, BrowserStatus};
 use crate::engine::{Engine, StopIntent};
 use crate::hotkeys;
 use crate::settings::{AppSettings, Preset, TypingSettings};
@@ -140,6 +141,52 @@ pub fn emergency_stop(engine: State<'_, Arc<Engine>>) -> Result<(), String> {
 #[tauri::command]
 pub fn get_engine_status(engine: State<'_, Arc<Engine>>) -> crate::engine::EngineStatus {
     engine.status()
+}
+
+#[tauri::command]
+pub fn get_browser_status(hub: State<'_, Arc<BrowserHub>>) -> BrowserStatus {
+    hub.status()
+}
+
+/// Open MrTyper's own browser and connect to it.
+#[tauri::command]
+pub async fn open_browser(app: AppHandle, hub: State<'_, Arc<BrowserHub>>) -> Result<(), String> {
+    let hub = Arc::clone(hub.inner());
+    blocking(move || hub.open(&app)).await
+}
+
+/// Open MrTyper's own browser as an ordinary one, to sign in by hand.
+#[tauri::command]
+pub async fn sign_in_browser(
+    app: AppHandle,
+    hub: State<'_, Arc<BrowserHub>>,
+) -> Result<(), String> {
+    let hub = Arc::clone(hub.inner());
+    blocking(move || hub.sign_in(&app)).await
+}
+
+#[tauri::command]
+pub async fn close_browser(
+    engine: State<'_, Arc<Engine>>,
+    hub: State<'_, Arc<BrowserHub>>,
+) -> Result<(), String> {
+    if engine.is_active() {
+        return Err("Stop the session before closing the browser.".into());
+    }
+    let hub = Arc::clone(hub.inner());
+    blocking(move || {
+        hub.close();
+        Ok(())
+    })
+    .await
+}
+
+async fn blocking(
+    work: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

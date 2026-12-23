@@ -231,6 +231,8 @@ jobs:
           sparse-checkout: |
             .github
             scripts
+            MrTyper-macOS
+            MrTyper-ArchLinux
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -240,9 +242,12 @@ jobs:
       # latest.json tells installed copies of MrTyper about this version. The
       # .sig files are folded into it, so they aren't published separately.
       - name: Collect installers, update manifest and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir installers signatures
           find artifacts -type f -exec mv {} installers/ \;
+          bash scripts/keep-older-installers.sh installers "${GITHUB_REF_NAME#v}"
           node scripts/make-update-manifest.mjs installers "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
           find installers -name '*.sig' -exec mv {} signatures/ \;
           cd installers

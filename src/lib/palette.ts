@@ -27,28 +27,40 @@ export interface Palette {
 
 export const PALETTES: Palette[] = [
   {
-    id: "bougainvillea",
-    label: "Bougainvillea",
-    names: ["Olive Green", "Whitewash", "Bougainvillea Pink"],
-    colors: { dark: "#313607", light: "#ebe7e2", accent: "#d9399c" },
-  },
-  {
     id: "graphite",
     label: "Graphite & Yellow",
     names: ["Gray", "Silver", "Yellow"],
     colors: { dark: "#2b2d31", light: "#d9dadc", accent: "#ffc93c" },
   },
   {
-    id: "cocoa",
-    label: "Cocoa & Sky",
-    names: ["Brown", "Cream", "Baby Blue"],
-    colors: { dark: "#3b2418", light: "#f2e8da", accent: "#8ec5ff" },
+    id: "navy-blue",
+    label: "Navy & Blue",
+    names: ["Navy", "Ice White", "Blue"],
+    colors: { dark: "#1e2a44", light: "#eef3fb", accent: "#3b82f6" },
   },
   {
-    id: "sage",
-    label: "Sage & Tomato",
-    names: ["Sage", "Off-White", "Tomato Red"],
-    colors: { dark: "#9caf88", light: "#f7f5ef", accent: "#e8412c" },
+    id: "charcoal-green",
+    label: "Charcoal & Green",
+    names: ["Charcoal", "Soft White", "Green"],
+    colors: { dark: "#25302c", light: "#eff5f1", accent: "#22b573" },
+  },
+  {
+    id: "midnight-purple",
+    label: "Midnight & Purple",
+    names: ["Midnight", "Lavender White", "Purple"],
+    colors: { dark: "#28243f", light: "#f2f0fa", accent: "#8b5cf6" },
+  },
+  {
+    id: "navy-orange",
+    label: "Navy & Orange",
+    names: ["Navy", "Off-White", "Orange"],
+    colors: { dark: "#1d2b3f", light: "#f1f4f8", accent: "#ff8a3d" },
+  },
+  {
+    id: "black-red",
+    label: "Black & Red",
+    names: ["Black", "White", "Red"],
+    colors: { dark: "#262426", light: "#f4f2f2", accent: "#ef4444" },
   },
 ];
 
@@ -211,8 +223,8 @@ export function paletteTokens(colors: PaletteColors, mode: ThemeMode): Record<st
       : WARN[mode];
 
   if (mode === "dark") {
-    // Deep tones of the dark colour, so even a mid-tone like sage reads as
-    // a dark room.
+    // Deep tones of the dark colour, so even a mid-tone in a custom palette
+    // reads as a dark room.
     const bg = tone(dark, 0.17, 0.9);
     const text = readableOn(light, bg, 11, "up");
     Object.assign(tokens, {

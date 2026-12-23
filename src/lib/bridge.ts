@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import type {
   AppSettings,
   BackendEvents,
   BootstrapPayload,
+  BrowserStatus,
   EngineStatus,
   Preset,
   StartRequest,
@@ -65,6 +66,37 @@ export async function emergencyStop(): Promise<void> {
 export async function getEngineStatus(): Promise<EngineStatus> {
   if (!isTauri) return mockBackend.getEngineStatus();
   return invoke<EngineStatus>("get_engine_status");
+}
+
+export async function getBrowserStatus(): Promise<BrowserStatus> {
+  if (!isTauri) return mockBackend.getBrowserStatus();
+  return invoke<BrowserStatus>("get_browser_status");
+}
+
+export async function openBrowser(): Promise<void> {
+  if (!isTauri) return mockBackend.openBrowser();
+  await invoke("open_browser");
+}
+
+/** Open MrTyper's browser without a connection, to sign in by hand. */
+export async function signInBrowser(): Promise<void> {
+  if (!isTauri) return mockBackend.signInBrowser();
+  await invoke("sign_in_browser");
+}
+
+/** Where to download the browser that Browser window typing needs. */
+export async function openBrowserDownload(): Promise<void> {
+  const url = "https://brave.com/download/";
+  if (!isTauri) {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  await openUrl(url);
+}
+
+export async function closeBrowser(): Promise<void> {
+  if (!isTauri) return mockBackend.closeBrowser();
+  await invoke("close_browser");
 }
 
 export async function savePreset(name: string, typing: TypingSettings): Promise<Preset> {

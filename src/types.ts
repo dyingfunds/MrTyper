@@ -1,6 +1,8 @@
 export type TabId = "type" | "presets" | "settings";
 export type Phase = "idle" | "countdown" | "typing" | "paused";
 export type ThemeChoice = "system" | "light" | "dark";
+/** Where keys go: the focused window, or MrTyper's own browser window. */
+export type TypingTarget = "active" | "browser";
 export type ResolvedTheme = "light" | "dark";
 
 export interface TypingSettings {
@@ -71,6 +73,7 @@ export interface AppSettings {
   checkUpdates: boolean;
   /** Show the floating mini window while a session runs. */
   miniWindow: boolean;
+  typingTarget: TypingTarget;
 }
 
 export interface Preset {
@@ -119,6 +122,8 @@ export interface PhasePayload {
   total: number;
   /** The pause came from a {{hold}} command in the script. */
   held?: boolean;
+  /** Why the session paused by itself: the browser stopped taking keys. */
+  notice?: string | null;
 }
 
 export interface ProgressPayload {
@@ -159,7 +164,18 @@ export interface ToastPayload {
   message: string;
 }
 
+export interface BrowserStatus {
+  state: "notInstalled" | "closed" | "starting" | "signingIn" | "connected";
+  /** Title of the tab a session would type into. */
+  tab: string | null;
+  /** That tab has a text cursor. */
+  ready: boolean;
+  /** Why the browser isn't open, when that wasn't asked for. */
+  message: string | null;
+}
+
 export interface BackendEvents {
+  "browser-status": BrowserStatus;
   "typing-phase": PhasePayload;
   "typing-progress": ProgressPayload;
   "typing-keystroke": KeystrokePayload;
@@ -187,6 +203,8 @@ export interface LiveEngineState {
   phase: Phase;
   /** Paused by a {{hold}} command, waiting for the user to resume. */
   held: boolean;
+  /** Why the session paused by itself, or null. */
+  notice: string | null;
   countdown: number | null;
   typed: number;
   total: number;

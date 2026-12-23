@@ -1,3 +1,4 @@
+import { PLATFORM } from "./platform";
 import type { AppSettings, Preset, TypingSettings } from "../types";
 
 export const DEFAULT_TYPING: TypingSettings = {
@@ -46,6 +47,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   scriptCommands: true,
   checkUpdates: true,
   miniWindow: true,
+  typingTarget: "active",
 };
 
 export const PRESET_BLUEPRINTS: Array<{
@@ -305,6 +307,8 @@ export function normalizeSettings(value: Partial<AppSettings> | undefined): AppS
     scriptCommands: Boolean(merged.scriptCommands),
     checkUpdates: Boolean(merged.checkUpdates),
     miniWindow: Boolean(merged.miniWindow),
+    typingTarget:
+      merged.typingTarget === "browser" && PLATFORM.browserTarget ? "browser" : "active",
   };
 }
 

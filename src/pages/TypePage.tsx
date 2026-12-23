@@ -29,6 +29,7 @@ import { CommandSuggest } from "../components/CommandSuggest";
 import { LiveScript } from "../components/LiveScript";
 import { ScriptHighlight } from "../components/ScriptHighlight";
 import { Tachometer } from "../components/Tachometer";
+import { TargetBar } from "../components/TargetBar";
 import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 import { IconButton } from "../components/ui/Button";
 import { Keycap } from "../components/ui/Keycap";
@@ -62,6 +63,7 @@ import {
 } from "../lib/utils";
 import type {
   AppSettings,
+  BrowserStatus,
   FinishReason,
   LiveEngineState,
   Phase,
@@ -93,6 +95,12 @@ interface TypePageProps {
   onStop: () => void;
   onPauseResume: () => void;
   onOpenSettings: () => void;
+  browser: BrowserStatus;
+  onSettingsChange: (patch: Partial<AppSettings>) => void;
+  onOpenBrowser: () => void;
+  onSignInBrowser: () => void;
+  onCloseBrowser: () => void;
+  onGetBrowser: () => void;
   notify: Notify;
 }
 
@@ -1041,6 +1049,7 @@ function Readout({ label, value, unit, accent }: ReadoutProps) {
 }
 
 interface TransportProps {
+  inBrowser: boolean;
   engine: LiveEngineState;
   lastRun: SessionSummary | null;
   typing: TypingSettings;
@@ -1057,6 +1066,7 @@ interface TransportProps {
 }
 
 const Transport = memo(function Transport({
+  inBrowser,
   engine,
   lastRun,
   typing,
@@ -1097,10 +1107,13 @@ const Transport = memo(function Transport({
   let statusText = "Predicted cadence";
   if (isCounting) {
     statusTone = "is-live";
-    statusText = "Armed · waiting for focus";
+    statusText = inBrowser ? "Armed · starting in the browser" : "Armed · waiting for focus";
   } else if (isPaused && engine.held) {
     statusTone = "is-warn";
     statusText = `Holding · press ${formatHotkey(hotkeyPause)} to carry on`;
+  } else if (isPaused && engine.notice) {
+    statusTone = "is-warn";
+    statusText = engine.notice;
   } else if (isPaused) {
     statusTone = "is-warn";
     statusText = "Paused · holding position";
@@ -1193,7 +1206,11 @@ const Transport = memo(function Transport({
 
       <div className={cn("scope", !showScope && "is-hidden")}>
         <div className="scope-head">
-          <span className={cn("scope-status", statusTone)} role="status">
+          <span
+            className={cn("scope-status", statusTone)}
+            role="status"
+            title={engine.notice ?? undefined}
+          >
             <span className={cn("led", `is-${phase}`)} />
             <span className="label">{statusText}</span>
           </span>
@@ -1273,6 +1290,12 @@ export const TypePage = memo(function TypePage({
   onStop,
   onPauseResume,
   onOpenSettings,
+  browser,
+  onSettingsChange,
+  onOpenBrowser,
+  onSignInBrowser,
+  onCloseBrowser,
+  onGetBrowser,
   notify,
 }: TypePageProps) {
   const typing = settings.typing;
@@ -1326,7 +1349,12 @@ export const TypePage = memo(function TypePage({
   );
 
   return (
-    <div className="type-page" id="panel-type" role="tabpanel" aria-label="Type">
+    <div
+      className={cn("type-page", PLATFORM.browserTarget && "has-target")}
+      id="panel-type"
+      role="tabpanel"
+      aria-label="Type"
+    >
       <Stage
         text={text}
         phase={engine.phase}
@@ -1340,6 +1368,18 @@ export const TypePage = memo(function TypePage({
         onTextChange={onTextChange}
         notify={notify}
       />
+      {PLATFORM.browserTarget ? (
+        <TargetBar
+          target={settings.typingTarget}
+          browser={browser}
+          locked={engine.phase !== "idle"}
+          onTargetChange={(typingTarget) => onSettingsChange({ typingTarget })}
+          onOpenBrowser={onOpenBrowser}
+          onSignIn={onSignInBrowser}
+          onCloseBrowser={onCloseBrowser}
+          onGetBrowser={onGetBrowser}
+        />
+      ) : null}
       {/* In low detail the dial stays still, so the deck needn't re-render. */}
       <Deck
         typing={typing}
@@ -1352,6 +1392,7 @@ export const TypePage = memo(function TypePage({
         onOpenSettings={onOpenSettings}
       />
       <Transport
+        inBrowser={settings.typingTarget === "browser"}
         engine={engine}
         lastRun={lastRun}
         typing={typing}

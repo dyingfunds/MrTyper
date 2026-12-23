@@ -50,6 +50,7 @@ Fine-tune pauses, typos and other behaviour on the **Settings** tab, or start fr
 ## Features
 
 - **Types into any app.** Real keystrokes, including accents, emoji, CJK and right-to-left text.
+- **Types in the background (Windows).** Pick **Browser window** and MrTyper types into a browser window of its own while you use other apps. See [Typing into a browser window](#typing-into-a-browser-window).
 - **Human rhythm.** A WPM range (10 to 300), random timing, pauses at punctuation, line breaks and paragraphs, thinking pauses, bursts, a slow warm-up and optional fatigue.
 - **Realistic mistakes.** Neighbouring-key typos, swapped, doubled or skipped letters, some noticed a few keys later and fixed with backspaces.
 - **Google Docs formatting.** Commands like `{{bold}}` and `{{h1}}` press the shortcuts as it types. See [Script commands](#script-commands).
@@ -71,6 +72,20 @@ Fine-tune pauses, typos and other behaviour on the **Settings** tab, or start fr
 ![The colour palettes in Setup](docs/preview-colours.png)
 
 </details>
+
+## Typing into a browser window
+
+*Windows only for now, and it needs the [Brave](https://brave.com) browser.* MrTyper opens its own Brave window and keeps typing into it while you work in other apps, even if that window is covered, on another monitor or minimized.
+
+1. On the **Type** tab, choose **Browser window**.
+2. The first time, press **Sign in**, sign in to Google yourself, then close that browser window. It reopens connected.
+3. Otherwise press **Open browser**.
+4. Open your document in that window and click where the text should go.
+5. Press **Start typing**, then go back to whatever you were doing.
+
+MrTyper stays with that one tab. If the tab closes, the page reloads or changes, or the text cursor leaves the field, typing pauses and says why. <kbd>Esc</kbd> doesn't stop a browser run, because you may need it in other apps; use <kbd>F8</kbd>, <kbd>F9</kbd> or the mini window.
+
+The PC stays awake while it types. Quitting MrTyper closes its browser window, never your own.
 
 ## Script commands
 
@@ -103,7 +118,7 @@ Any other shortcut works too, like `{{ctrl+shift+k}}` or `{{enter}}`. Type `/` o
 | --- | --- |
 | Start / stop | <kbd>F8</kbd> |
 | Pause / resume | <kbd>F9</kbd> |
-| Emergency stop | <kbd>Esc</kbd> |
+| Emergency stop (not in a browser run) | <kbd>Esc</kbd> |
 
 F8 and F9 can be changed in **Settings → Global controls**.
 
@@ -119,11 +134,15 @@ MrTyper checks for a new version when it opens and shows a banner if one is avai
 
 **It won't type into a certain app.** If that app is running as administrator, run MrTyper as administrator too. Windows blocks typing into elevated apps from normal ones.
 
+**"MrTyper's browser is still open from before."** Another window is using MrTyper's browser profile. Close that browser window, then press **Open browser** again.
+
 **It stopped on its own.** *Stop when focus leaves* is on, so switching windows ends the session. You can turn it off in Settings.
 
 ## Privacy
 
-MrTyper has no accounts or analytics. Your script, settings and presets are saved in one file on your computer (`%APPDATA%\com.mrtyper.desktop\mrtyper.json` on Windows). The only internet connection is the optional update check.
+MrTyper has no accounts or analytics. Your script, settings and presets are saved in one file on your computer (`%APPDATA%\com.mrtyper.desktop\mrtyper.json` on Windows). The only internet connection MrTyper itself makes is the optional update check.
+
+**Browser window** uses a separate Brave profile, kept in `%LOCALAPPDATA%\com.mrtyper.desktop\browser-profile`. Your normal browser profile is never touched. MrTyper controls that window over a private pipe between the two programs, so no network port is opened for other programs to connect to. MrTyper never sees your password: you sign in with the connection off. The profile stays signed in until you sign out or delete that folder, so anyone who can use your Windows account could open it. The websites you open there connect to the internet as they would in any browser.
 
 <details>
 <summary>Building from source (developers)</summary>

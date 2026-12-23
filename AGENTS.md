@@ -4,7 +4,7 @@ Read this before changing anything. It explains how the repository is put togeth
 
 ## What MrTyper is
 
-A desktop app that types a script into whatever window the user focuses, with human-like rhythm: WPM range, randomness, punctuation, line-break and thinking pauses, bursts, QWERTY typos with corrections, and fatigue. It's built with **Tauri 2**: a **React 19 + TypeScript + Tailwind 4** UI, and a **Rust** engine that plans the timing and sends real keystrokes. It's local-first: no accounts or analytics, and its only network request is the optional update check against GitHub Releases.
+A desktop app that types a script into whatever window the user focuses, with human-like rhythm: WPM range, randomness, punctuation, line-break and thinking pauses, bursts, QWERTY typos with corrections, and fatigue. It's built with **Tauri 2**: a **React 19 + TypeScript + Tailwind 4** UI, and a **Rust** engine that plans the timing and sends real keystrokes. It's local-first: no accounts or analytics, and its only network request is the optional update check against GitHub Releases. On Windows it can also type into a browser window of its own in the background (see [Browser window](#browser-window)).
 
 ## Repository layout: three apps, one codebase
 
@@ -36,7 +36,7 @@ The copies may differ from the root app **only** in these files:
 | `src-tauri/icons/` | `.ico` on Windows, `.icns` on macOS, PNGs on Linux |
 | `README.md` | Platform guide |
 
-Plus the copy-only `MrTyper-ArchLinux/packaging/` and the root-only tooling, docs and release files. **Every other file is byte-identical** (line endings aside). This is enforced by:
+Plus the copy-only `MrTyper-ArchLinux/packaging/`, the root-only tooling, docs and release files, and the files held back below. **Every other file is byte-identical** (line endings aside). This is enforced by:
 
 ```bash
 node scripts/check-platform-sync.mjs
@@ -52,6 +52,12 @@ The first reports drift and exits with 1. The second copies shared files from th
 1. Edit the file at the root.
 2. Run `--fix`.
 3. Verify all three apps (see [Verifying changes](#verifying-changes)).
+
+**Held back: the Browser window is Windows only.** The user wants macOS and Linux left as they were, so the copies don't have this feature at all, not even hidden. Two lists in `scripts/check-platform-sync.mjs` record it:
+- `WINDOWS_ONLY`: the feature's own files, which the copies must not have.
+- `HELD_BACK`: 15 shared files (`engine.rs`, `App.tsx`, `TypePage.tsx`, and `palette.ts` for the newer colour palettes…) where the copies keep the earlier code. The check makes sure the two copies still match each other, and `--fix` skips them. **A change to one of these that every platform needs must be made by hand at the root and in both copies.**
+
+To bring the feature to the other platforms, empty both lists, add `browserTarget` to each copy's `platform.ts` and run `--fix`. Only do that when the user asks.
 
 **For a platform change,** edit only the platform files above. If a new file genuinely needs to differ per platform, add it to `PLATFORM_SPECIFIC` in `scripts/check-platform-sync.mjs`, and to the table above.
 
@@ -69,6 +75,10 @@ Keep platform logic out of shared code:
 | `engine.rs` | Builds the timing plan (`build_plan`) from script steps, runs one worker thread per session, emits events, and holds most of the unit tests |
 | `script.rs` | Splits a script into steps: typed characters and `{{…}}` commands (Google Docs shortcuts, raw key combos, pauses). Mirrored by `src/lib/scriptCommands.ts` |
 | `input.rs` | **Platform layer.** The same API everywhere: `prepare`, `send_char`, `send_backspace`, `send_combo`, `foreground_target`, `is_own_process`, `set_own_window_focused` and `NO_TARGET_MESSAGE` |
+| `output.rs` | Where keys go: the `Output` trait, and `ActiveWindow`, which wraps `input.rs` and the focus check |
+| `browser.rs` | The Browser window target: `BrowserHub` (open, sign in, close, status) and `BrowserOutput` (tab lock, cursor check, typing) |
+| `cdp.rs` | The DevTools protocol over a pipe, and the character → key mapping |
+| `browser_native.rs` | Finding and launching Brave, the leftover-browser check and keep-awake. Windows only; stubs elsewhere |
 | `commands.rs` | The Tauri command surface the UI calls, including `can_self_update` for the updater |
 | `hotkeys.rs` | Global start/pause shortcuts, plus Esc registered only during a session |
 | `actions.rs` | Start/stop/pause actions shared by hotkeys, the tray and commands |
@@ -78,8 +88,24 @@ Keep platform logic out of shared code:
 
 A session goes: `prepare()` (connect or check permission) → countdown → read the focus target (refuse if MrTyper itself has focus) → type the plan, re-checking focus before every key when "Stop when focus leaves" is on.
 
+In browser mode there is no focus check and Esc isn't registered; the engine locks a tab after the countdown instead.
+
+### Browser window
+
+- **One plan, two outputs.** `type_plan` in `engine.rs` runs the same plan through an `Output`. An `Interrupted` error pauses the session with a notice, and the key that failed is never sent again.
+- **Private pipe, no port.** The browser is started with `--remote-debugging-pipe` and only two inherited handles. Never switch to a port: any local program could then control a signed-in browser. Closing our end of the pipe makes the browser quit, which also covers MrTyper crashing.
+- **Only two anti-slowdown settings are needed:** `Emulation.setFocusEmulationEnabled` and `--disable-renderer-backgrounding`. Both were measured; three other flags made no difference.
+- **The browser accepts keys even with no text cursor,** without an error. So the cursor is checked before every key.
+- **Typos are always fixed before the word ends** (`fix_within_word` in `build_plan`). Google Docs autocorrects a finished word, so later backspaces erase the wrong letters ("morningss)" became "mormons)"). The active-window plan still allows late fixes across a space, so it can hit this in Docs.
+- **The tab lock lives in an isolated world,** which disappears on a reload or navigation. The page address is compared too before a paused run may go on.
+- **Sign-in happens with the connection off.** Never handle passwords, change the browser's identity or work around a sign-in block.
+- **Its profile is `browser-profile` in the local app data folder** (`MRTYPER_BROWSER_DIR` overrides it for tests). Never open the user's own profile or close their browser.
+- **Text fields in frames from another site aren't supported** (Word Online, for example).
+- **It isn't in the macOS and Linux apps** (see [The sync rule](#the-sync-rule)). `PLATFORM.browserTarget` and `browser_native::SUPPORTED` would hide it there if it were ever copied over untested. Chrome is untested too, so only Brave is looked for.
+
 Engine → UI events:
-- `typing-phase`
+- `typing-phase` (with a `notice` when a browser run paused by itself)
+- `browser-status`
 - `typing-progress`
 - `typing-keystroke` (kind: `key` / `typo` / `correction`)
 - `typing-finished`
@@ -89,6 +115,7 @@ Engine → UI events:
 
 - **`App.tsx`** holds all state and the native event stream, and routes the three pages: `TypePage`, `PresetsPage`, `SettingsPage`.
 - **`lib/bridge.ts`** wraps every Tauri call. In a plain browser it uses **`lib/mockBackend.ts`**, a localStorage-backed fake engine that never sends keystrokes, so `pnpm dev` works anywhere.
+- **`components/TargetBar.tsx`** picks the typing target and shows the browser's status. It only appears where `PLATFORM.browserTarget` is true.
 - **`lib/scriptCommands.ts`** mirrors `script.rs` so the UI can count characters without commands, estimate pause time and offer the command menu. **Change the two together**; `script.rs` has the tests.
 - **`components/ScriptHighlight.tsx`** sits behind the script textarea and paints a chip under each command. It must wrap exactly like the textarea: both share the same box rules in `type.css`, and Stage sets the layer's width to the textarea's measured `clientWidth`. Don't rely on `scrollbar-gutter` for this; WebKitGTK (the Linux webview) ignores it, which made the chips drift on Linux before 2.5.0. `lib/caret.ts`, which places the command-suggestion popup, measures the same way.
 - **`lib/importScript.ts`** opens `.txt`, `.md` and `.docx` files. Word and Markdown become a shared paragraph model, then one renderer writes the `{{…}}` commands (Google Docs behaviour: styles close at each line end, lists toggle off on the line after). `.docx` is unzipped with a small ZIP reader and `DecompressionStream`, so there is no dependency. It is loaded on demand.
@@ -169,6 +196,8 @@ The in-app updater needs every release to be signed:
 1. `node scripts/bump-version.mjs x.y.z`, then add the release notes to `CHANGELOG.md`, moving them out of Unreleased. Refresh the Cargo.lock files with `cargo update -w --offline --manifest-path <app>/src-tauri/Cargo.toml` (no build needed).
 2. Commit, push to `main`, then `git tag -a vx.y.z -m "MrTyper x.y.z"` and `git push origin vx.y.z`.
 3. The workflow builds every platform on GitHub's machines, and its `release` job publishes a GitHub Release with every installer, the update files, `SHA256SUMS.txt`, and the text of `.github/release-notes.md`. Installed apps pick the update up from there.
+
+**Windows-only release:** use `node scripts/bump-version.mjs x.y.z --windows-only`, and refresh only the root Cargo.lock. An app whose own version isn't the tag's is skipped: `scripts/keep-older-installers.sh` publishes the installers of its last release again and keeps it out of `latest.json`. Its users aren't offered an update; checking by hand there says "Couldn't check for updates". The next full release bumps all three as usual.
 
 Do **not** run `pnpm tauri:build` as part of a release, and never commit an installer or binary.
 
@@ -262,6 +291,7 @@ Right after `git init` or `git clone`, before the first commit. If any of these 
 
 ## Ideas not yet done
 
+- Browser window: Chrome, macOS and Linux.
 - Code signing and notarisation for macOS (needs an Apple Developer account), and signing for the Windows installer.
 - Wayland: an XDG RemoteDesktop/libei path for GNOME and KDE, and the XDG GlobalShortcuts portal for hotkeys.
 - Script command shortcuts for Microsoft Word and other editors (today they target Google Docs).
