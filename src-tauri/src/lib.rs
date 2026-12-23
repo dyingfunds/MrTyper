@@ -1,9 +1,13 @@
 mod actions;
+mod browser;
+mod browser_native;
+mod cdp;
 mod commands;
 mod engine;
 mod hotkeys;
 mod input;
 mod mini;
+mod output;
 mod script;
 mod settings;
 mod store;
@@ -15,6 +19,7 @@ use tauri::webview::WebviewWindowBuilder;
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
+use crate::browser::BrowserHub;
 use crate::engine::Engine;
 use crate::store::Store;
 
@@ -55,6 +60,10 @@ pub fn run() {
             commands::apply_backdrop_theme,
             commands::can_self_update,
             commands::export_presets,
+            commands::get_browser_status,
+            commands::open_browser,
+            commands::sign_in_browser,
+            commands::close_browser,
         ])
         .setup(|app| {
             let config_dir = std::env::var_os("MRTYPER_CONFIG_DIR")
@@ -66,6 +75,7 @@ pub fn run() {
 
             app.manage(Arc::clone(&store));
             app.manage(Arc::clone(&engine));
+            app.manage(Arc::new(BrowserHub::new(browser_profile_directory(app)?)));
 
             // Create the window explicitly so the webview (WebView2 on Windows,
             // WebKitGTK on Linux) always has a writable data directory, even in
@@ -124,6 +134,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building MrTyper")
         .run(|_app, _event| {
+            // MrTyper's own browser is only useful while MrTyper runs.
+            if let tauri::RunEvent::Exit = _event {
+                if let Some(hub) = _app.try_state::<Arc<BrowserHub>>() {
+                    hub.close();
+                }
+            }
             // macOS: clicking the Dock icon brings back the hidden window.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
@@ -156,6 +172,14 @@ fn apply_backdrop(window: &tauri::WebviewWindow) {
             let _ = apply_acrylic(window, Some((10, 13, 27, 190)));
         }
     }
+}
+
+/// The profile of MrTyper's own browser, kept apart from the user's.
+fn browser_profile_directory(app: &tauri::App) -> tauri::Result<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("MRTYPER_BROWSER_DIR") {
+        return Ok(path.into());
+    }
+    Ok(app.path().app_local_data_dir()?.join("browser-profile"))
 }
 
 /// The webview needs a real writable profile directory. Prefer the app's local

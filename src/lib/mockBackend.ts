@@ -2,6 +2,7 @@ import type {
   AppSettings,
   BackendEvents,
   BootstrapPayload,
+  BrowserStatus,
   EngineStatus,
   FinishReason,
   Phase,
@@ -21,6 +22,13 @@ import { splitScript } from "./scriptCommands";
 const STORAGE_KEY = "mrtyper.browser-preview.v1";
 const DEMO_TEXT =
   "Meet MrTyper, a small and deliberate typing instrument.\n\nPaste a script, set a tempo, and let it write itself into whatever window you focus. It handles café accents, 日本語, and even ✨ emoji.\n\nEvery pause, stumble, and burst is yours to tune.";
+
+const CLOSED_BROWSER: BrowserStatus = {
+  state: "closed",
+  tab: null,
+  ready: false,
+  message: null,
+};
 
 interface StoredState {
   settings: AppSettings;
@@ -92,6 +100,7 @@ class MockBackend {
   private listeners = new Map<keyof BackendEvents, Set<(payload: never) => void>>();
   private run: MockRun | null = null;
   private nextRunId = 1;
+  private browser: BrowserStatus = CLOSED_BROWSER;
 
   constructor() {
     window.addEventListener("keydown", this.handleGlobalKeydown);
@@ -132,8 +141,42 @@ class MockBackend {
     this.persist();
   }
 
+  async getBrowserStatus(): Promise<BrowserStatus> {
+    return this.browser;
+  }
+
+  /** Pretends to open a browser, then to be clicked in a moment later. */
+  async openBrowser(): Promise<void> {
+    this.setBrowser({ state: "starting" });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    this.setBrowser({ state: "connected" });
+    setTimeout(() => {
+      if (this.browser.state !== "connected") return;
+      this.setBrowser({ state: "connected", tab: "Untitled document - Google Docs", ready: true });
+    }, 2500);
+  }
+
+  async signInBrowser(): Promise<void> {
+    this.setBrowser({ state: "signingIn" });
+    setTimeout(() => void this.openBrowser(), 2500);
+  }
+
+  async closeBrowser(): Promise<void> {
+    this.setBrowser({ state: "closed" });
+  }
+
+  private setBrowser(status: Partial<BrowserStatus>) {
+    this.browser = { ...CLOSED_BROWSER, ...status };
+    this.emit("browser-status", this.browser);
+  }
+
   async startTyping(request: StartRequest): Promise<void> {
     if (this.run) throw new Error("A typing session is already running.");
+    if (request.settings.typingTarget === "browser" && this.browser.state !== "connected") {
+      throw new Error(
+        "MrTyper's browser isn't open. Press Open browser, click where the text should go, then start.",
+      );
+    }
     const text = request.text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
     if (!text.trim()) throw new Error("There is nothing to type yet.");
 

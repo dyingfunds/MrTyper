@@ -10,6 +10,8 @@ interface CountdownOverlayProps {
   /** The full head start, used to draw the sweep. */
   total: number;
   stopOnEsc: boolean;
+  /** Typing goes to MrTyper's browser, not the focused window. */
+  inBrowser: boolean;
   onCancel: () => void;
 }
 
@@ -18,6 +20,7 @@ export const CountdownOverlay = memo(function CountdownOverlay({
   countdown,
   total,
   stopOnEsc,
+  inBrowser,
   onCancel,
 }: CountdownOverlayProps) {
   const display = Math.max(1, countdown ?? 1);
@@ -116,8 +119,9 @@ export const CountdownOverlay = memo(function CountdownOverlay({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: easeOut, delay: 0.15 }}
           >
-            MrTyper types into whichever window has focus when the count hits
-            zero.{" "}
+            {inBrowser
+              ? "MrTyper types where the cursor is in its browser. You can use other apps meanwhile."
+              : "MrTyper types into whichever window has focus when the count hits zero."}{" "}
             {stopOnEsc
               ? "Press Esc at any time to stop instantly."
               : "Use your start shortcut or come back here to stop."}

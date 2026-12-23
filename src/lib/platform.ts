@@ -26,6 +26,8 @@ export interface Platform {
   hideTarget: string;
   /** True when the OS draws the window buttons and MrTyper hides its own. */
   nativeWindowControls: boolean;
+  /** Typing into MrTyper's own browser window is available. */
+  browserTarget: boolean;
   /** Setup → Motion descriptions. */
   motion: {
     systemReduced: string;
@@ -44,6 +46,7 @@ export const PLATFORM: Platform = {
   osName: "Windows",
   hideTarget: "system tray",
   nativeWindowControls: false,
+  browserTarget: true,
   motion: {
     systemReduced:
       "Windows has animation effects turned off, so motion is reduced. Pick Full to animate anyway.",

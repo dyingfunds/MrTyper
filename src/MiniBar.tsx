@@ -18,6 +18,7 @@ import type { Phase, ResolvedTheme } from "./types";
 interface MiniState {
   phase: Phase;
   held: boolean;
+  notice: string | null;
   countdown: number | null;
   typed: number;
   total: number;
@@ -28,6 +29,7 @@ interface MiniState {
 const IDLE: MiniState = {
   phase: "idle",
   held: false,
+  notice: null,
   countdown: null,
   typed: 0,
   total: 0,
@@ -81,6 +83,7 @@ export function MiniBar() {
           setState({
             phase: status.phase,
             held: false,
+            notice: null,
             countdown: status.countdown,
             typed: status.typed,
             total: status.total,
@@ -100,6 +103,7 @@ export function MiniBar() {
             ...(current.runId === payload.runId ? current : IDLE),
             phase: payload.phase,
             held: payload.phase === "paused" && Boolean(payload.held),
+            notice: payload.phase === "paused" ? (payload.notice ?? null) : null,
             countdown: payload.countdown,
             total: payload.total,
             runId: payload.runId,
@@ -125,6 +129,7 @@ export function MiniBar() {
             ...current,
             phase: "idle",
             held: false,
+            notice: null,
             typed: payload.typed,
             total: payload.total,
             etaSecs: null,
@@ -154,7 +159,7 @@ export function MiniBar() {
     return () => window.removeEventListener("storage", repaint);
   }, []);
 
-  const { phase, held, countdown, typed, total, etaSecs } = state;
+  const { phase, held, notice, countdown, typed, total, etaSecs } = state;
   const progress = total > 0 ? Math.min(1, typed / total) : 0;
   const percent = Math.floor(progress * 100);
 
@@ -173,6 +178,7 @@ export function MiniBar() {
   let label = "Ready";
   if (phase === "countdown") label = `Starting in ${countdown ?? ""}`;
   else if (phase === "typing") label = "Typing";
+  else if (phase === "paused" && notice) label = "Paused · check the browser";
   else if (phase === "paused") label = held ? `Holding · ${formatHotkey(hotkeyPause)} to go on` : "Paused";
   else if (total > 0) label = "Done";
 
@@ -181,7 +187,7 @@ export function MiniBar() {
       className={`mini is-${phase}${held ? " is-held" : ""}`}
       style={{ "--progress": progress } as CSSProperties}
     >
-      <div className="mini-info" data-tauri-drag-region>
+      <div className="mini-info" data-tauri-drag-region title={notice ?? undefined}>
         <span className="mini-led" data-tauri-drag-region />
         <span className="mini-copy" data-tauri-drag-region>
           <span className="mini-label" data-tauri-drag-region>

@@ -14,9 +14,11 @@ use rand::{Rng, SeedableRng};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
+use crate::browser::{self, KeepAwake};
 use crate::hotkeys;
 use crate::input;
 use crate::mini;
+use crate::output::{ActiveWindow, Output, OutputError};
 use crate::script::{self, Action, Step};
 use crate::settings::{AppSettings, TypingSettings};
 
@@ -91,6 +93,8 @@ struct PhaseEvent {
     total: usize,
     /// The pause came from a `{{hold}}` command in the script.
     held: bool,
+    /// Why the session paused by itself, when the target stopped taking keys.
+    notice: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -449,27 +453,33 @@ fn run_session(
     settings: &AppSettings,
     start_at: usize,
 ) -> SessionOutcome {
-    // Open the keyboard backend before the countdown, so a missing permission
-    // or display backend is reported before the user clicks away.
-    match input::prepare() {
-        Ok(Some(notice)) => {
-            let _ = app.emit(
-                "mrtyper-toast",
-                serde_json::json!({ "kind": "warning", "title": "Limited typing mode", "message": notice }),
-            );
+    // A browser session runs while the user works in other apps, where Esc has
+    // its own meaning, so it isn't claimed there.
+    let in_browser = settings.types_in_browser();
+    // Held until the session ends.
+    let _keep_awake = in_browser.then(KeepAwake::new);
+    if in_browser {
+        if let Err(message) = browser::hub(app).ensure_connected() {
+            return failed_outcome(message);
         }
-        Ok(None) => {}
-        Err(message) => {
-            return SessionOutcome {
-                reason: FinishReason::Error,
-                elapsed_ms: 0,
-                wpm: 0.0,
-                message: Some(message),
-            };
+    } else {
+        // Open the keyboard backend before the countdown, so a missing permission
+        // or display backend is reported before the user clicks away.
+        match input::prepare() {
+            Ok(Some(notice)) => {
+                let _ = app.emit(
+                    "mrtyper-toast",
+                    serde_json::json!({ "kind": "warning", "title": "Limited typing mode", "message": notice }),
+                );
+            }
+            Ok(None) => {}
+            Err(message) => {
+                return failed_outcome(message);
+            }
         }
     }
 
-    if settings.stop_on_esc {
+    if settings.stop_on_esc && !in_browser {
         if let Err(error) = hotkeys::register_escape(app) {
             return SessionOutcome {
                 reason: FinishReason::Error,
@@ -491,29 +501,23 @@ fn run_session(
         }
     }
 
-    let target = match input::foreground_target() {
-        Some(target) => target,
-        None => {
-            return SessionOutcome {
-                reason: FinishReason::Error,
-                elapsed_ms: 0,
-                wpm: 0.0,
-                message: Some(input::NO_TARGET_MESSAGE.into()),
-            }
+    let mut output: Box<dyn Output> = if in_browser {
+        match browser::hub(app).lock_tab() {
+            Ok(output) => Box::new(output),
+            Err(message) => return failed_outcome(message),
         }
-    };
-
-    if input::is_own_process(target) {
-        return SessionOutcome {
-            reason: FinishReason::Error,
-            elapsed_ms: 0,
-            wpm: 0.0,
-            message: Some(
+    } else {
+        let Some(target) = input::foreground_target() else {
+            return failed_outcome(input::NO_TARGET_MESSAGE.into());
+        };
+        if input::is_own_process(target) {
+            return failed_outcome(
                 "MrTyper still had focus when the countdown ended. Click into the target window during the head start."
                     .into(),
-            ),
-        };
-    }
+            );
+        }
+        Box::new(ActiveWindow::new(settings.stop_on_focus_loss.then_some(target)))
+    };
 
     run.countdown.store(0, Ordering::SeqCst);
     run.phase.store(PHASE_TYPING, Ordering::SeqCst);
@@ -521,7 +525,7 @@ fn run_session(
 
     let steps = script::parse(text, settings.script_commands);
     let (skipped, offset) = steps_before(&steps, start_at);
-    let mut plan = build_plan(&steps[skipped..], &settings.typing, None);
+    let mut plan = build_plan(&steps[skipped..], &settings.typing, in_browser, None);
     for entry in &mut plan.entries {
         entry.source_end += offset;
     }
@@ -529,95 +533,217 @@ fn run_session(
         run.typed.store(offset, Ordering::SeqCst);
         emit_progress(app, run, offset, 0.0, Some((plan.total_ms / 1000.0).round()), 0);
     }
-    let guarded_target = if settings.stop_on_focus_loss {
-        Some(target)
-    } else {
-        None
+    let reporter = AppReporter {
+        app,
+        hotkey_pause: &settings.hotkey_pause,
     };
-    let typing_started = Instant::now();
+    type_plan(run, &plan, output.as_mut(), &reporter)
+}
 
-    // Wait, then make sure the session may go on: it wasn't cancelled, and the
-    // target still has focus. A pause can begin at any point in the delay, so
-    // focus is checked after the wait, right before the next key is sent.
-    let checkpoint = |delay_ms: f64| -> Option<SessionOutcome> {
-        if !run.wait(duration_ms(delay_ms)) || !run.wait(Duration::ZERO) {
-            return Some(cancelled_outcome(run, Some(typing_started)));
+/// What a session tells the outside world while it types.
+trait Reporter {
+    fn keystroke(&self, run: &RunControl, index: usize, kind: &'static str);
+    fn progress(&self, run: &RunControl, typed: usize, wpm: f64, eta_secs: f64, elapsed_ms: u64);
+    /// The script asked to wait for the user.
+    fn holding(&self, run: &RunControl);
+    /// The target stopped taking keys and the session paused.
+    fn interrupted(&self, run: &RunControl, message: &str);
+}
+
+struct AppReporter<'a> {
+    app: &'a AppHandle,
+    hotkey_pause: &'a str,
+}
+
+impl Reporter for AppReporter<'_> {
+    fn keystroke(&self, run: &RunControl, index: usize, kind: &'static str) {
+        emit_keystroke(self.app, run, index, kind);
+    }
+
+    fn progress(&self, run: &RunControl, typed: usize, wpm: f64, eta_secs: f64, elapsed_ms: u64) {
+        emit_progress(self.app, run, typed, wpm, Some(eta_secs), elapsed_ms);
+    }
+
+    fn holding(&self, run: &RunControl) {
+        emit_paused(self.app, run, true, None);
+        crate::actions::toast(
+            self.app,
+            "info",
+            "Holding",
+            format!(
+                "The script asked to wait. Press {} to carry on.",
+                self.hotkey_pause
+            ),
+        );
+    }
+
+    fn interrupted(&self, run: &RunControl, message: &str) {
+        emit_paused(self.app, run, false, Some(message.to_string()));
+        crate::actions::toast(self.app, "warning", "Typing paused", message.to_string());
+    }
+}
+
+/// Keeps the planned pace when sending a key takes time of its own, by taking
+/// what was spent off the following delays. Off for targets that take keys
+/// instantly, whose timing stays exactly as planned.
+struct Pacer {
+    enabled: bool,
+    owed_ms: f64,
+    /// When the last wait ended.
+    since: Instant,
+}
+
+impl Pacer {
+    /// More than this isn't made up for, so a hiccup never turns into a burst.
+    const MAX_OWED_MS: f64 = 60.0;
+
+    fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            owed_ms: 0.0,
+            since: Instant::now(),
         }
-        if let Some(expected) = guarded_target {
-            if input::foreground_target() != Some(expected) {
-                return Some(focus_lost_outcome(run, typing_started));
+    }
+
+    fn owe(&mut self, spent_ms: f64) {
+        self.owed_ms = (self.owed_ms + spent_ms).clamp(0.0, Self::MAX_OWED_MS);
+    }
+
+    /// How long to wait for a planned delay: always at least half of it.
+    fn shorten(&mut self, delay_ms: f64) -> f64 {
+        let paid = self.owed_ms.min(delay_ms * 0.5);
+        self.owed_ms -= paid;
+        delay_ms - paid
+    }
+
+    /// Wait out a planned delay. Returns false once the session is stopped.
+    fn wait(&mut self, run: &RunControl, delay_ms: f64) -> bool {
+        if !self.enabled {
+            return run.wait(duration_ms(delay_ms));
+        }
+        self.owe(self.since.elapsed().as_secs_f64() * 1000.0);
+        let delay_ms = self.shorten(delay_ms);
+        let started = Instant::now();
+        let carry_on = run.wait(duration_ms(delay_ms));
+        let late = started.elapsed().as_secs_f64() * 1000.0 - delay_ms;
+        // A long overrun was a pause, not a slow timer.
+        if late < Self::MAX_OWED_MS {
+            self.owe(late);
+        }
+        self.since = Instant::now();
+        carry_on
+    }
+}
+
+/// Walk the plan, sending every key to `output`.
+fn type_plan(
+    run: &RunControl,
+    plan: &TypingPlan,
+    output: &mut dyn Output,
+    reporter: &dyn Reporter,
+) -> SessionOutcome {
+    let typing_started = Instant::now();
+    let mut pacer = Pacer::new(output.compensates());
+
+    // Deal with a target that didn't take a key or can't take the next one:
+    // either the session pauses until the user resumes it, or it ends.
+    let trouble = |error: OutputError| -> Option<SessionOutcome> {
+        match error {
+            OutputError::FocusLost => Some(focus_lost_outcome(run, typing_started)),
+            OutputError::Failed(message) => Some(error_outcome(message, typing_started, run)),
+            OutputError::Interrupted(message) => {
+                if run.pause() {
+                    reporter.interrupted(run, &message);
+                }
+                None
             }
         }
-        None
+    };
+
+    // Wait, then make sure the session may go on: it wasn't cancelled, and the
+    // target can take a key. A pause can begin at any point in the delay, so
+    // the target is checked after the wait, right before the next key is sent.
+    let checkpoint = |pacer: &mut Pacer,
+                      output: &mut dyn Output,
+                      delay_ms: f64|
+     -> Option<SessionOutcome> {
+        if !pacer.wait(run, delay_ms) {
+            return Some(cancelled_outcome(run, Some(typing_started)));
+        }
+        loop {
+            if !run.wait(Duration::ZERO) {
+                return Some(cancelled_outcome(run, Some(typing_started)));
+            }
+            match output.check() {
+                Ok(()) => return None,
+                Err(error) => {
+                    if let Some(outcome) = trouble(error) {
+                        return Some(outcome);
+                    }
+                }
+            }
+        }
     };
 
     for (index, entry) in plan.entries.iter().enumerate() {
-        if let Some(outcome) = checkpoint(entry.pre_delay_ms) {
+        if let Some(outcome) = checkpoint(&mut pacer, output, entry.pre_delay_ms) {
             return outcome;
         }
 
         if let Some(typo) = &entry.typo {
             for (position, &key) in typo.keys.iter().enumerate() {
                 if position > 0 {
-                    if let Some(outcome) = checkpoint(typo.gaps_ms[position - 1]) {
+                    let gap = typo.gaps_ms[position - 1];
+                    if let Some(outcome) = checkpoint(&mut pacer, output, gap) {
                         return outcome;
                     }
                 }
-                if let Err(error) = input::send_char(key) {
-                    return error_outcome(error, typing_started, run);
+                if let Some(outcome) = output.send_char(key).err().and_then(trouble) {
+                    return outcome;
                 }
                 if position == 0 {
-                    emit_keystroke(app, run, entry.source_end, "typo");
+                    reporter.keystroke(run, entry.source_end, "typo");
                 }
             }
-            if let Some(outcome) = checkpoint(typo.reaction_ms) {
+            if let Some(outcome) = checkpoint(&mut pacer, output, typo.reaction_ms) {
                 return outcome;
             }
             for remaining in (0..typo.keys.len()).rev() {
-                if let Err(error) = input::send_backspace() {
-                    return error_outcome(error, typing_started, run);
+                if let Some(outcome) = output.send_backspace().err().and_then(trouble) {
+                    return outcome;
                 }
                 if remaining == 0 {
-                    emit_keystroke(app, run, entry.source_end, "correction");
+                    reporter.keystroke(run, entry.source_end, "correction");
                 }
-                if let Some(outcome) = checkpoint(typo.backspace_ms) {
+                if let Some(outcome) = checkpoint(&mut pacer, output, typo.backspace_ms) {
                     return outcome;
                 }
             }
         }
 
         let sent = match entry.action {
-            Action::Char(character) => input::send_char(character).map(|()| 1),
-            Action::Combo(combo) => input::send_combo(&combo).map(|()| 0),
-            Action::Pause(_) => Ok(0),
+            Action::Char(character) => output.send_char(character),
+            Action::Combo(combo) => output.send_combo(&combo),
+            Action::Pause(_) => Ok(()),
             Action::Hold => {
-                // Waits in the next checkpoint until the user resumes; focus
-                // is checked again before the following key.
+                // Waits in the next checkpoint until the user resumes; the
+                // target is checked again before the following key.
                 if run.pause() {
-                    emit_phase_held(app, run);
-                    crate::actions::toast(
-                        app,
-                        "info",
-                        "Holding",
-                        format!(
-                            "The script asked to wait. Press {} to carry on.",
-                            settings.hotkey_pause
-                        ),
-                    );
+                    reporter.holding(run);
                 }
-                Ok(0)
+                Ok(())
             }
         };
-        match sent {
-            Ok(count) => {
-                run.delivered.fetch_add(count, Ordering::SeqCst);
-            }
-            Err(error) => return error_outcome(error, typing_started, run),
+        if let Some(outcome) = sent.err().and_then(trouble) {
+            return outcome;
+        }
+        if matches!(entry.action, Action::Char(_)) {
+            run.delivered.fetch_add(1, Ordering::SeqCst);
         }
 
         run.typed.store(entry.source_end, Ordering::SeqCst);
         if !matches!(entry.action, Action::Pause(_) | Action::Hold) {
-            emit_keystroke(app, run, entry.source_end, "key");
+            reporter.keystroke(run, entry.source_end, "key");
         }
 
         let elapsed = typing_started.elapsed();
@@ -628,16 +754,9 @@ fn run_session(
             .copied()
             .unwrap_or(plan.total_ms);
         let eta = ((plan.total_ms - completed_ms).max(0.0) / 1000.0).round();
-        emit_progress(
-            app,
-            run,
-            entry.source_end,
-            wpm,
-            Some(eta),
-            elapsed.as_millis() as u64,
-        );
+        reporter.progress(run, entry.source_end, wpm, eta, elapsed.as_millis() as u64);
 
-        if !run.wait(duration_ms(entry.post_delay_ms)) {
+        if !pacer.wait(run, entry.post_delay_ms) {
             return cancelled_outcome(run, Some(typing_started));
         }
     }
@@ -663,6 +782,16 @@ fn steps_before(steps: &[Step], start_at: usize) -> (usize, usize) {
         covered += step.source_len;
     }
     (steps.len(), covered)
+}
+
+/// The session never got to type.
+fn failed_outcome(message: String) -> SessionOutcome {
+    SessionOutcome {
+        reason: FinishReason::Error,
+        elapsed_ms: 0,
+        wpm: 0.0,
+        message: Some(message),
+    }
 }
 
 fn cancelled_outcome(run: &RunControl, started: Option<Instant>) -> SessionOutcome {
@@ -704,11 +833,12 @@ fn emit_phase(app: &AppHandle, run: &RunControl, phase: &'static str, countdown:
             countdown,
             total: run.total,
             held: false,
+            notice: None,
         },
     );
 }
 
-fn emit_phase_held(app: &AppHandle, run: &RunControl) {
+fn emit_paused(app: &AppHandle, run: &RunControl, held: bool, notice: Option<String>) {
     let _ = app.emit(
         EVENT_PHASE,
         PhaseEvent {
@@ -716,7 +846,8 @@ fn emit_phase_held(app: &AppHandle, run: &RunControl) {
             run_id: run.id,
             countdown: None,
             total: run.total,
-            held: true,
+            held,
+            notice,
         },
     );
 }
@@ -825,7 +956,15 @@ struct TypingPlan {
 /// How much slower than normal the first key of a warm-up is.
 const WARMUP_SLOWDOWN: f64 = 0.6;
 
-fn build_plan(steps: &[Step], settings: &TypingSettings, seed: Option<u64>) -> TypingPlan {
+/// With `fix_within_word`, a slip is always noticed before the word ends. Web
+/// editors autocorrect a finished word (Google Docs turns "morningss)" into
+/// "mormons)"), and the backspaces would then erase the wrong letters.
+fn build_plan(
+    steps: &[Step],
+    settings: &TypingSettings,
+    fix_within_word: bool,
+    seed: Option<u64>,
+) -> TypingPlan {
     let total_chars = steps
         .iter()
         .filter(|step| matches!(step.action, Action::Char(_)))
@@ -943,7 +1082,7 @@ fn build_plan(steps: &[Step], settings: &TypingSettings, seed: Option<u64>) -> T
                 }
 
                 let typo = if settings.typos_enabled {
-                    typo_for(steps, step_index, settings, &mut rng)
+                    typo_for(steps, step_index, settings, fix_within_word, &mut rng)
                 } else {
                     None
                 };
@@ -1005,6 +1144,7 @@ fn typo_for(
     steps: &[Step],
     index: usize,
     settings: &TypingSettings,
+    fix_within_word: bool,
     rng: &mut impl Rng,
 ) -> Option<TypoPlan> {
     let character = char_at(steps, index)?;
@@ -1056,6 +1196,7 @@ fn typo_for(
         let extra = rng.gen_range(1..=3usize);
         for offset in 0..extra {
             match char_at(steps, resume_at + offset) {
+                Some(follow) if fix_within_word && !follow.is_alphabetic() => break,
                 Some(follow) if follow != '\n' && follow != '\t' => keys.push(follow),
                 _ => break,
             }
@@ -1112,6 +1253,263 @@ fn duration_ms(milliseconds: f64) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::script::KeyCombo;
+    use std::collections::VecDeque;
+
+    /// An output that writes down what it's sent and fails when told to.
+    #[derive(Default)]
+    struct Recorder {
+        sent: String,
+        /// Answers for the coming checks; after that, every check passes.
+        checks: VecDeque<Result<(), OutputError>>,
+        /// Fail this send (counted from zero), after taking the key.
+        fail_send: Option<(usize, OutputError)>,
+        sends: usize,
+        compensates: bool,
+    }
+
+    impl Recorder {
+        fn take(&mut self, key: &str) -> Result<(), OutputError> {
+            self.sent.push_str(key);
+            self.sends += 1;
+            match &self.fail_send {
+                Some((at, error)) if *at + 1 == self.sends => Err(error.clone()),
+                _ => Ok(()),
+            }
+        }
+    }
+
+    impl Output for Recorder {
+        fn check(&mut self) -> Result<(), OutputError> {
+            self.checks.pop_front().unwrap_or(Ok(()))
+        }
+        fn send_char(&mut self, character: char) -> Result<(), OutputError> {
+            self.take(&character.to_string())
+        }
+        fn send_backspace(&mut self) -> Result<(), OutputError> {
+            self.take("<")
+        }
+        fn send_combo(&mut self, _combo: &KeyCombo) -> Result<(), OutputError> {
+            self.take("#")
+        }
+        fn compensates(&self) -> bool {
+            self.compensates
+        }
+    }
+
+    /// Resumes the session as soon as it pauses, and keeps the reasons.
+    #[derive(Default)]
+    struct Resumer {
+        reasons: Mutex<Vec<String>>,
+        stop_instead: bool,
+    }
+
+    impl Reporter for Resumer {
+        fn keystroke(&self, _: &RunControl, _: usize, _: &'static str) {}
+        fn progress(&self, _: &RunControl, _: usize, _: f64, _: f64, _: u64) {}
+        fn holding(&self, run: &RunControl) {
+            self.interrupted(run, "hold");
+        }
+        fn interrupted(&self, run: &RunControl, message: &str) {
+            self.reasons.lock().unwrap().push(message.into());
+            if self.stop_instead {
+                run.request_stop(StopIntent::User);
+            } else {
+                assert!(run.resume());
+            }
+        }
+    }
+
+    fn fast(text: &str, settings: &TypingSettings) -> TypingPlan {
+        let mut plan = build(text, settings, 7);
+        for entry in &mut plan.entries {
+            entry.pre_delay_ms = 0.0;
+            entry.post_delay_ms = 0.0;
+            if let Some(typo) = &mut entry.typo {
+                typo.gaps_ms.iter_mut().for_each(|gap| *gap = 0.0);
+                typo.reaction_ms = 0.0;
+                typo.backspace_ms = 0.0;
+            }
+        }
+        plan
+    }
+
+    fn typing_run(plan: &TypingPlan) -> RunControl {
+        let run = RunControl::new(1, plan.entries.last().map_or(0, |entry| entry.source_end));
+        run.phase.store(PHASE_TYPING, Ordering::SeqCst);
+        run
+    }
+
+    /// What the target's text ends up as.
+    fn result_of(sent: &str) -> String {
+        let mut text = String::new();
+        for key in sent.chars() {
+            if key == '<' {
+                text.pop();
+            } else {
+                text.push(key);
+            }
+        }
+        text
+    }
+
+    #[test]
+    fn an_output_gets_every_step_of_the_plan() {
+        let plan = fast("ab{{bold}}c{{hold}}d{{pause 1}}e", &quiet_profile());
+        let run = typing_run(&plan);
+        let mut output = Recorder::default();
+        let reporter = Resumer::default();
+        let outcome = type_plan(&run, &plan, &mut output, &reporter);
+        assert_eq!(outcome.reason, FinishReason::Completed);
+        assert_eq!(output.sent, "ab#cde");
+        assert_eq!(*reporter.reasons.lock().unwrap(), ["hold"]);
+        assert_eq!(run.delivered.load(Ordering::SeqCst), 5);
+    }
+
+    #[test]
+    fn typos_are_corrected_through_any_output() {
+        for kind in [TypoKind::Neighbor, TypoKind::Swap, TypoKind::Double, TypoKind::Skip] {
+            let plan = fast("the quick brown fox", &only_typo(kind));
+            let run = typing_run(&plan);
+            let mut output = Recorder::default();
+            type_plan(&run, &plan, &mut output, &Resumer::default());
+            assert!(output.sent.contains('<'));
+            assert_eq!(result_of(&output.sent), "the quick brown fox");
+        }
+    }
+
+    #[test]
+    fn an_interrupted_check_pauses_before_the_key_and_loses_nothing() {
+        let plan = fast("abc", &quiet_profile());
+        let run = typing_run(&plan);
+        let mut output = Recorder {
+            checks: VecDeque::from([
+                Ok(()),
+                Err(OutputError::Interrupted("gone".into())),
+                Err(OutputError::Interrupted("still gone".into())),
+            ]),
+            ..Recorder::default()
+        };
+        let reporter = Resumer::default();
+        let outcome = type_plan(&run, &plan, &mut output, &reporter);
+        assert_eq!(outcome.reason, FinishReason::Completed);
+        assert_eq!(output.sent, "abc");
+        assert_eq!(*reporter.reasons.lock().unwrap(), ["gone", "still gone"]);
+    }
+
+    #[test]
+    fn browser_typos_are_fixed_before_the_word_ends() {
+        let mut settings = quiet_profile();
+        settings.typos_enabled = true;
+        settings.typo_chance = 30.0;
+        settings.late_notice_chance = 60.0;
+        let steps = script::parse(&"mornings, she (wrote) it down. ".repeat(60), true);
+        let crossings = |fix_within_word| {
+            let plan = build_plan(&steps, &settings, fix_within_word, Some(9));
+            let typos: Vec<_> = plan.entries.iter().filter_map(|e| e.typo.as_ref()).collect();
+            assert!(typos.iter().any(|typo| typo.keys.len() > 2));
+            typos
+                .iter()
+                .filter(|typo| typo.keys.iter().any(|key| !key.is_alphabetic()))
+                .count()
+        };
+        assert_eq!(crossings(true), 0);
+        // Typing into the active window is as it was.
+        assert!(crossings(false) > 0);
+    }
+
+    #[test]
+    fn a_key_that_fails_halfway_is_never_sent_again() {
+        let plan = fast("abc", &quiet_profile());
+        let run = typing_run(&plan);
+        let mut output = Recorder {
+            fail_send: Some((1, OutputError::Interrupted("dropped".into()))),
+            ..Recorder::default()
+        };
+        let reporter = Resumer::default();
+        type_plan(&run, &plan, &mut output, &reporter);
+        assert_eq!(output.sent, "abc");
+        assert_eq!(reporter.reasons.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn stopping_after_an_interruption_carries_on_after_the_uncertain_key() {
+        let plan = fast("abc", &quiet_profile());
+        let run = typing_run(&plan);
+        let mut output = Recorder {
+            fail_send: Some((1, OutputError::Interrupted("dropped".into()))),
+            ..Recorder::default()
+        };
+        let reporter = Resumer {
+            stop_instead: true,
+            ..Resumer::default()
+        };
+        let outcome = type_plan(&run, &plan, &mut output, &reporter);
+        assert_eq!(outcome.reason, FinishReason::Stopped);
+        assert_eq!(output.sent, "ab");
+        assert_eq!(run.typed.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn lost_focus_and_failures_still_end_the_session() {
+        let plan = fast("abc", &quiet_profile());
+        for (error, reason) in [
+            (OutputError::FocusLost, FinishReason::FocusLost),
+            (OutputError::Failed("blocked".into()), FinishReason::Error),
+        ] {
+            let run = typing_run(&plan);
+            let mut output = Recorder {
+                checks: VecDeque::from([Ok(()), Err(error)]),
+                ..Recorder::default()
+            };
+            let outcome = type_plan(&run, &plan, &mut output, &Resumer::default());
+            assert_eq!(outcome.reason, reason);
+            assert_eq!(output.sent, "a");
+        }
+    }
+
+    #[test]
+    fn the_pacer_makes_up_time_without_bursting() {
+        let mut pacer = Pacer::new(true);
+        pacer.owe(10.0);
+        assert_eq!(pacer.shorten(100.0), 90.0);
+        assert_eq!(pacer.shorten(100.0), 100.0);
+        // A long hiccup is mostly forgiven, and never halves a delay twice over.
+        pacer.owe(5_000.0);
+        assert_eq!(pacer.shorten(40.0), 20.0);
+        assert_eq!(pacer.shorten(100.0), 60.0);
+        assert_eq!(pacer.shorten(100.0), 100.0);
+    }
+
+    #[test]
+    fn a_slow_output_still_finishes_on_time() {
+        struct Slow;
+        impl Output for Slow {
+            fn check(&mut self) -> Result<(), OutputError> {
+                thread::sleep(Duration::from_millis(5));
+                Ok(())
+            }
+            fn send_char(&mut self, _: char) -> Result<(), OutputError> {
+                thread::sleep(Duration::from_millis(5));
+                Ok(())
+            }
+            fn send_backspace(&mut self) -> Result<(), OutputError> {
+                Ok(())
+            }
+            fn send_combo(&mut self, _: &KeyCombo) -> Result<(), OutputError> {
+                Ok(())
+            }
+            fn compensates(&self) -> bool {
+                true
+            }
+        }
+        let mut plan = fast(&"a".repeat(25), &quiet_profile());
+        plan.entries.iter_mut().for_each(|entry| entry.pre_delay_ms = 60.0);
+        let run = typing_run(&plan);
+        let outcome = type_plan(&run, &plan, &mut Slow, &Resumer::default());
+        // 25 × 60 ms = 1.5 s; without making up time it would be over 1.75 s.
+        assert!((1_440..1_640).contains(&outcome.elapsed_ms), "{}", outcome.elapsed_ms);
+    }
 
     fn quiet_profile() -> TypingSettings {
         TypingSettings {
@@ -1133,7 +1531,7 @@ mod tests {
     }
 
     fn build(text: &str, settings: &TypingSettings, seed: u64) -> TypingPlan {
-        build_plan(&script::parse(text, true), settings, Some(seed))
+        build_plan(&script::parse(text, true), settings, false, Some(seed))
     }
 
     fn only_typo(kind: TypoKind) -> TypingSettings {

@@ -160,6 +160,7 @@ impl Default for AppSettings {
             script_commands: true,
             check_updates: true,
             mini_window: true,
+            typing_target: "active".into(),
         }
     }
 }
@@ -181,6 +182,9 @@ pub struct AppSettings {
     pub check_updates: bool,
     /// Show the floating mini window while a session runs.
     pub mini_window: bool,
+    /// Where keys go: "active" (the focused window) or "browser" (MrTyper's
+    /// own browser window).
+    pub typing_target: String,
 }
 
 impl AppSettings {
@@ -195,10 +199,20 @@ impl AppSettings {
         }
         .into();
 
+        self.typing_target = match self.typing_target.as_str() {
+            "browser" if crate::browser::SUPPORTED => "browser",
+            _ => "active",
+        }
+        .into();
+
         self.hotkey_start = clean_hotkey(&self.hotkey_start, &defaults.hotkey_start);
         self.hotkey_pause = clean_hotkey(&self.hotkey_pause, &defaults.hotkey_pause);
 
         self
+    }
+
+    pub fn types_in_browser(&self) -> bool {
+        self.typing_target == "browser"
     }
 
     pub fn validate_hotkeys(&self) -> Result<(), String> {
@@ -516,6 +530,22 @@ mod tests {
         assert_eq!(normalized.late_notice_chance, 60.0);
         assert_eq!(normalized.backspace_ms, 30);
         assert_eq!(normalized.warmup_chars, 1_000);
+    }
+
+    #[test]
+    fn the_active_window_is_the_target_unless_the_browser_is_supported() {
+        let from = |json: &str| {
+            serde_json::from_str::<AppSettings>(json)
+                .unwrap()
+                .normalized()
+        };
+        // Settings saved before the option existed.
+        assert!(!from("{}").types_in_browser());
+        assert!(!from(r#"{"typingTarget":"elsewhere"}"#).types_in_browser());
+        assert_eq!(
+            from(r#"{"typingTarget":"browser"}"#).types_in_browser(),
+            crate::browser::SUPPORTED
+        );
     }
 
     #[test]
