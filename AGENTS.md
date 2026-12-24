@@ -201,6 +201,17 @@ The in-app updater needs every release to be signed:
 
 Do **not** run `pnpm tauri:build` as part of a release, and never commit an installer or binary.
 
+### Code signing (Windows, not switched on yet)
+
+The Windows job can have SignPath Foundation sign `mrtyper.exe` and the installer. It only does so for `v*` tags, and only once the repository variable `SIGNPATH_ORGANIZATION_ID` is set; until then releases build unsigned, as before. To switch it on:
+
+1. In SignPath, create two artifact configurations, `app` and `installer`. GitHub uploads artifacts as ZIP files, so each has a `<zip-file>` root holding one `<pe-file>` with `<authenticode-sign/>`, restricted to product name `MrTyper`.
+2. Add the Actions secret `SIGNPATH_API_TOKEN`, and the Actions variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_POLICY_SLUG`.
+3. Push a tag as usual, then approve **two** signing requests in SignPath: the app, then the installer. Each waits up to two hours; after that the job fails and nothing is published.
+4. Update the README's Code signing policy and the SmartScreen step in its install guide.
+
+The order matters: sign the app, package it with `--no-binary-patching` (otherwise Tauri rewrites the app and breaks its signature), sign the installer, then make the updater's `.sig`, because signing changes the file. The uninstaller isn't signed.
+
 ## Known traps
 
 - **Never build release installers on a personal computer.** Every release binary is built by GitHub Actions when a `v*` tag is pushed. Local builds can carry the builder's user name and folder paths, so no installer is ever committed to the repository. (Version 2.2.0 was briefly committed with a locally built installer; it was checked for paths and removed.)

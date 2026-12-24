@@ -31,4 +31,6 @@ Pick the file for your system below. Everything is ready to use, so you don't ne
 - **New in 2.2.0:** open `.docx` and `.md` files with their formatting kept, `{{hold}}` to wait for the pause key, more pause lengths, **Finish in** to fit the tempo to a time, a floating mini window while typing, preset export and import, and a calmer look.
 - **Linux:** everything works on X11 and on Hyprland, Sway and other wlroots Wayland compositors. On GNOME or KDE Wayland, MrTyper can only type into X11 apps, so pick the X11 session at login for the full experience.
 
+**Code signing:** these files aren't signed yet. MrTyper is applying for free code signing from the SignPath Foundation; see the [code signing policy](https://github.com/dyingfunds/MrTyper#code-signing-policy).
+
 Full guides: [Windows](https://github.com/dyingfunds/MrTyper#readme) · [macOS](https://github.com/dyingfunds/MrTyper/tree/main/MrTyper-macOS#readme) · [Arch Linux](https://github.com/dyingfunds/MrTyper/tree/main/MrTyper-ArchLinux#readme)
