@@ -144,6 +144,17 @@ MrTyper has no accounts or analytics. Your script, settings and presets are save
 
 **Browser window** uses a separate Brave profile, kept in `%LOCALAPPDATA%\com.mrtyper.desktop\browser-profile`. Your normal browser profile is never touched. MrTyper controls that window over a private pipe between the two programs, so no network port is opened for other programs to connect to. MrTyper never sees your password: you sign in with the connection off. The profile stays signed in until you sign out or delete that folder, so anyone who can use your Windows account could open it. The websites you open there connect to the internet as they would in any browser.
 
+## Code signing policy
+
+MrTyper is applying for free code signing from the SignPath Foundation. **Releases aren't signed yet.** Once it's approved, this applies to the Windows app and installer:
+
+> Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+- **Committers and reviewers:** [dyingfunds](https://github.com/dyingfunds)
+- **Approvers:** [dyingfunds](https://github.com/dyingfunds)
+- **What gets signed:** only files that GitHub Actions builds from this repository. Every release is approved by hand.
+- **Privacy:** see [Privacy](#privacy). MrTyper checks GitHub for updates when it opens, which you can turn off in **Setup → Updates**. It won't transfer any other information to other networked systems unless you ask it to.
+
 <details>
 <summary>Building from source (developers)</summary>
 
