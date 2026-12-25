@@ -83,6 +83,7 @@ const ROOT_ONLY = [
   "scripts/keep-older-installers.sh", // used by the release job only
   "scripts/make-update-manifest.mjs", // used by the release job only
   "scripts/generate_installer_art.py", // NSIS (Windows installer) artwork
+  "src-tauri/installer-hooks.nsh", // NSIS (Windows installer) file details
   ...COPIES.map((copy) => `${copy}/`),
 ];
 
