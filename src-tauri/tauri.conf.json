@@ -61,6 +61,7 @@
         "headerImage": "icons/installer-header.bmp",
         "sidebarImage": "icons/installer-sidebar.bmp",
         "installMode": "currentUser",
+        "installerHooks": "installer-hooks.nsh",
         "languages": [
           "English"
         ],
