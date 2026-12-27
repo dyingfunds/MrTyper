@@ -23,7 +23,7 @@
 2. If Windows SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because MrTyper isn't code-signed yet.
 3. Open **MrTyper** from the Start menu.
 
-If setup shows "Error opening file for writing", see [Troubleshooting](#troubleshooting).
+If setup shows "Error opening file for writing", see [Troubleshooting](#troubleshooting). If Windows Defender removes MrTyper, see [Known issue: Windows Defender](#known-issue-windows-defender).
 
 ### macOS
 
@@ -127,6 +127,23 @@ Closing the window hides MrTyper to the system tray so the shortcuts keep workin
 ## Updates
 
 MrTyper checks for a new version when it opens and shows a banner if one is available. Nothing installs until you click **Update**. You can turn the check off in **Setup → Updates**. Versions 2.0.0 and earlier have no updater, so install a newer version by hand once.
+
+## Known issue: Windows Defender
+
+In December 2026, Windows Defender removed MrTyper 2.8.0 and 3.0.0 on some PCs, calling it `Trojan:Win32/Bearfoos.A!ml`. **This is a false alarm.** The `!ml` ending means a machine-learning guess, not a match to known malware. MrTyper isn't code-signed yet and it types into other apps, which can look suspicious. Microsoft's own scanners found nothing in either version, and every release is built by GitHub from the code in this repository.
+
+**To fix it, add MrTyper's folder as an exclusion:**
+
+1. Download the setup file from the [releases page](https://github.com/dyingfunds/MrTyper/releases/latest), and only from there. To make sure it's the real one, run `Get-FileHash` on it in PowerShell and compare the result with `SHA256SUMS.txt` from the same release.
+2. Open **Windows Security → Virus & threat protection → Manage settings**. Scroll to **Exclusions** and click **Add or remove exclusions**.
+3. Click **Add an exclusion → Folder** and choose `%LOCALAPPDATA%\MrTyper`. You can paste that into the folder box. If the folder doesn't exist, create it first.
+4. Run the setup file again. Your settings and presets are kept.
+
+Defender won't scan anything in an excluded folder, so exclude only that one, and leave Defender itself on. Remove the exclusion if you uninstall MrTyper.
+
+**If you'd rather not add an exclusion,** click **Check for updates** under **Virus & threat protection → Protection updates**, then install MrTyper again. In our own test, both versions stopped being flagged by security intelligence version 1.467.188.0.
+
+If Defender shows a different detection name, don't add an exclusion. [Open an issue](https://github.com/dyingfunds/MrTyper/issues) with the exact name and your MrTyper version.
 
 ## Troubleshooting
 
