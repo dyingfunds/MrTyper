@@ -1,6 +1,6 @@
 # Builds and tests MrTyper for every platform on real machines.
 #
-# Windows   -> repository root           -> NSIS installer
+# Windows   -> MrTyper-Windows/          -> NSIS installer
 # Linux     -> MrTyper-ArchLinux/        -> AppImage, .deb, .rpm (Ubuntu runner)
 # Arch      -> MrTyper-ArchLinux/        -> .pkg.tar.zst via the PKGBUILD (Arch container)
 # macOS     -> MrTyper-macOS/            -> universal .app and .dmg
@@ -33,13 +33,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # The macOS and Linux apps must match the root (Windows) app except for
+      # The macOS and Linux apps must match the Windows app except for
       # their platform-specific files. See scripts/check-platform-sync.mjs.
       - run: node scripts/check-platform-sync.mjs
 
   windows:
     name: Windows
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: MrTyper-Windows
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -49,11 +52,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+          cache-dependency-path: MrTyper-Windows/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
+          workspaces: MrTyper-Windows/src-tauri -> target
       - run: pnpm install --frozen-lockfile
       - run: cargo test --manifest-path src-tauri/Cargo.toml
       # With the updater signing key available (pushes to this repository, not
@@ -76,8 +79,8 @@ jobs:
         with:
           name: MrTyper-Windows
           path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/nsis/*.exe.sig
+            MrTyper-Windows/src-tauri/target/release/bundle/nsis/*.exe
+            MrTyper-Windows/src-tauri/target/release/bundle/nsis/*.exe.sig
           if-no-files-found: error
 
   linux:

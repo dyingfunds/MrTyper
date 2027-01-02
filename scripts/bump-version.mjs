@@ -25,8 +25,8 @@ if (!/^\d+\.\d+\.\d+$/.test(next ?? "") || (process.argv[3] && !windowsOnly)) {
   process.exit(2);
 }
 
-const current = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
-const APPS = windowsOnly ? ["."] : [".", "MrTyper-macOS", "MrTyper-ArchLinux"];
+const current = JSON.parse(fs.readFileSync(path.join(ROOT, "MrTyper-Windows", "package.json"), "utf8")).version;
+const APPS = windowsOnly ? ["MrTyper-Windows"] : ["MrTyper-Windows", "MrTyper-macOS", "MrTyper-ArchLinux"];
 
 function update(file, pattern, replacement) {
   const full = path.join(ROOT, file);

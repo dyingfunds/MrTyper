@@ -2,7 +2,7 @@
  * Everything the UI needs to know about the platform it runs on.
  *
  * This is the only frontend file that differs between the three MrTyper apps
- * (repository root = Windows, MrTyper-macOS/, MrTyper-ArchLinux/). Every other
+ * (MrTyper-Windows/, MrTyper-macOS/, MrTyper-ArchLinux/). Every other
  * file under src/ is identical in all three; `node scripts/check-platform-sync.mjs`
  * at the repository root verifies that. Platform-specific wording and chrome
  * belong here, not in components.

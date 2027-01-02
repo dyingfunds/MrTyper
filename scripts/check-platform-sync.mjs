@@ -1,13 +1,13 @@
 // Keeps the three MrTyper apps in sync.
 //
-// The Windows app at the repository root is the source of truth. The macOS
+// The Windows app in MrTyper-Windows/ is the source of truth. The macOS
 // and Arch Linux apps are full copies that may differ ONLY in the
 // files listed below; every other file must be identical.
 //
 //   node scripts/check-platform-sync.mjs         report drift (exit 1 if any)
-//   node scripts/check-platform-sync.mjs --fix   copy shared files from the root
+//   node scripts/check-platform-sync.mjs --fix   copy shared files from the Windows app
 //
-// Workflow for a shared change: edit it at the root, run with --fix, then
+// Workflow for a shared change: edit it in MrTyper-Windows/, run with --fix, then
 // build or type-check each app.
 
 import fs from "node:fs";
@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SOURCE = path.join(ROOT, "MrTyper-Windows");
 const COPIES = ["MrTyper-macOS", "MrTyper-ArchLinux"];
 
 /** Files that are allowed (and expected) to differ between the apps. */
@@ -30,10 +31,10 @@ const PLATFORM_SPECIFIC = [
 
 /**
  * Shared files held back while the Browser window feature and the 3.0.0 colour
- * palettes are Windows only: the root app has them, the copies keep the code
+ * palettes are Windows only: the Windows app has them, the copies keep the code
  * from before. They still have to
  * match each other, and --fix leaves them alone. A change to one of these that
- * every platform needs must be made by hand at the root and in both copies.
+ * every platform needs must be made by hand in all three apps.
  * Empty this list, WINDOWS_ONLY included, and run --fix to bring both to the
  * other platforms.
  */
@@ -64,23 +65,10 @@ const WINDOWS_ONLY = [
   "src/components/TargetBar.tsx",
 ];
 
-/** Root-only material that is not part of an app. */
-const ROOT_ONLY = [
+/** Files only the Windows app has. */
+const SOURCE_ONLY = [
   ...WINDOWS_ONLY,
-  ".git/",
-  ".github/",
-  ".gitignore",
-  ".gitattributes",
-  ".editorconfig",
-  ".claude/",
-  "docs/",
-  "scripts/check-platform-sync.mjs",
-  "scripts/cross-check.mjs",
-  "scripts/bump-version.mjs",
-  "scripts/keep-older-installers.sh", // used by the release job only
-  "scripts/make-update-manifest.mjs", // used by the release job only
   "scripts/generate_installer_art.py", // NSIS (Windows installer) artwork
-  ...COPIES.map((copy) => `${copy}/`),
 ];
 
 /** Copy-only material. */
@@ -116,7 +104,7 @@ const content = (file) =>
   path.basename(file) === "package.json" ? read(file).replace(VERSION, "") : read(file);
 
 const fix = process.argv.includes("--fix");
-const shared = walk(ROOT).filter((file) => !matches(file, [...ROOT_ONLY, ...PLATFORM_SPECIFIC, ...HELD_BACK]));
+const shared = walk(SOURCE).filter((file) => !matches(file, [...SOURCE_ONLY, ...PLATFORM_SPECIFIC, ...HELD_BACK]));
 let problems = 0;
 
 for (const copy of COPIES) {
@@ -124,7 +112,7 @@ for (const copy of COPIES) {
   const copyFiles = new Set(walk(copyRoot));
 
   for (const file of shared) {
-    const source = path.join(ROOT, file);
+    const source = path.join(SOURCE, file);
     const target = path.join(copyRoot, file);
     const state = !copyFiles.has(file) ? "missing" : content(source) === content(target) ? "ok" : "differs";
     if (state === "ok") continue;
@@ -142,7 +130,7 @@ for (const copy of COPIES) {
 
   for (const file of copyFiles) {
     if (shared.includes(file) || matches(file, [...PLATFORM_SPECIFIC, ...HELD_BACK, ...COPY_ONLY])) continue;
-    console.log(`extra    ${copy}/${file}  (not in the root app; delete it or list it as platform-specific)`);
+    console.log(`extra    ${copy}/${file}  (not in the Windows app; delete it or list it as platform-specific)`);
     problems += 1;
   }
 }
@@ -156,7 +144,7 @@ for (const file of HELD_BACK) {
 }
 
 if (problems > 0) {
-  console.log(`\n${problems} file(s) out of sync. Run with --fix to copy shared files from the root app.`);
+  console.log(`\n${problems} file(s) out of sync. Run with --fix to copy shared files from the Windows app.`);
   process.exit(1);
 }
 console.log(`All shared files are in sync (${shared.length} files, ${COPIES.length} copies).`);

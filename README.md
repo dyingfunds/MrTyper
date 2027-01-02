@@ -1,7 +1,7 @@
 <!-- The download links point at one release on purpose: they keep working after newer ones, and MrTyper offers updates when it opens. Move them forward once a new release is published. -->
 <div align="center">
 
-<img src="public/logo.svg" width="96" alt="MrTyper logo">
+<img src="MrTyper-Windows/public/logo.svg" width="96" alt="MrTyper logo">
 
 # MrTyper
 
@@ -176,21 +176,9 @@ MrTyper has no accounts or analytics. Your script, settings and presets are save
 
 **Browser window** uses a separate Brave profile, kept in `%LOCALAPPDATA%\com.mrtyper.desktop\browser-profile`. Your normal browser profile is never touched. MrTyper controls that window over a private pipe between the two programs, so no network port is opened for other programs to connect to. MrTyper never sees your password: you sign in with the connection off. The profile stays signed in until you sign out or delete that folder, so anyone who can use your Windows account could open it. The websites you open there connect to the internet as they would in any browser.
 
-<details>
-<summary>Building from source (developers)</summary>
+## For developers
 
-Requirements: Windows 10/11 x64, Node.js 20.19+ and pnpm 10+, Rust 1.90+ (MSVC toolchain), and Visual Studio 2022 Build Tools with **Desktop development with C++**. See the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#windows).
-
-```powershell
-pnpm install
-pnpm tauri:dev      # run the app
-pnpm tauri:build    # local build (official installers come only from GitHub Actions)
-cargo test --manifest-path src-tauri/Cargo.toml
-```
-
-The macOS and Linux apps live in [MrTyper-macOS/](MrTyper-macOS/) and [MrTyper-ArchLinux/](MrTyper-ArchLinux/).
-
-</details>
+Each app is a complete project in its own folder, with build steps in its README: [Windows](MrTyper-Windows/README.md), [macOS](MrTyper-macOS/README.md) and [Linux](MrTyper-ArchLinux/README.md).
 
 ## License
 
