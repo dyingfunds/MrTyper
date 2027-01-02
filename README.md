@@ -173,7 +173,7 @@ pnpm tauri:build    # local build (official installers come only from GitHub Act
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-The macOS and Linux apps live in [MrTyper-macOS/](MrTyper-macOS/) and [MrTyper-ArchLinux/](MrTyper-ArchLinux/). See [AGENTS.md](AGENTS.md) for project layout, releasing and contributing.
+The macOS and Linux apps live in [MrTyper-macOS/](MrTyper-macOS/) and [MrTyper-ArchLinux/](MrTyper-ArchLinux/).
 
 </details>
 
