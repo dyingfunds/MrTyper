@@ -8,9 +8,10 @@
 //
 // The app UI and each tauri.conf.json read the version from package.json, so
 // only these need editing: the three package.json and Cargo.toml files and
-// the Arch PKGBUILD. Afterwards: update CHANGELOG.md, commit, and push a
+// the Arch PKGBUILD. Afterwards: update .github/release-notes.md, commit, and push a
 // `v<version>` tag; GitHub Actions builds every installer and publishes the
-// GitHub Release. Never build or commit installers locally (see AGENTS.md).
+// GitHub Release. Never build or commit installers locally. Once the release
+// is out, point the download links in README.md at it.
 
 import fs from "node:fs";
 import path from "node:path";

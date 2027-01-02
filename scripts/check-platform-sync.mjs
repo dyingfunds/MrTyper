@@ -8,7 +8,7 @@
 //   node scripts/check-platform-sync.mjs --fix   copy shared files from the root
 //
 // Workflow for a shared change: edit it at the root, run with --fix, then
-// build or type-check each app (see AGENTS.md).
+// build or type-check each app.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -73,9 +73,6 @@ const ROOT_ONLY = [
   ".gitattributes",
   ".editorconfig",
   ".claude/",
-  "AGENTS.md",
-  "CLAUDE.md",
-  "CHANGELOG.md",
   "docs/",
   "scripts/check-platform-sync.mjs",
   "scripts/cross-check.mjs",

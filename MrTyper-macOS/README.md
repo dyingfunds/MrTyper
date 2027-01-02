@@ -31,7 +31,7 @@ macOS requires this permission for any app that types into other apps. MrTyper c
 - **Shortcuts.** F8 starts or stops, F9 pauses. On Mac keyboards the function keys control media by default, so hold **fn**, or rebind to a chord such as Ctrl + Shift + Space in Setup → Shortcuts. **Esc** is the emergency stop while a session runs.
 - **Focus guard.** "Stop when focus leaves" stops a run when you switch to a different app. macOS doesn't let apps see other apps' windows without Screen Recording permission, so switching windows *inside* the same app is not detected.
 - **Closing the window hides MrTyper** to the menu bar. Click its Dock icon, or the menu bar icon, to bring it back. Quit from the menu bar icon or with ⌘Q.
-- **Script commands** such as `{{bold}}`, `{{h1}}` and `{{bigger}}` send the Mac Google Docs shortcuts (⌘B, ⌘⌥1, ⌘⇧.). `{{mod+…}}` uses ⌘. The full list is in the [main README](../README.md#script-commands-google-docs-formatting).
+- **Script commands** such as `{{bold}}`, `{{h1}}` and `{{bigger}}` send the Mac Google Docs shortcuts (⌘B, ⌘⌥1, ⌘⇧.). `{{mod+…}}` uses ⌘. The full list is in the [main README](../README.md#script-commands).
 - **Updates.** MrTyper checks for a new version when it opens and installs it only when you click **Update**. Because the app is ad-hoc signed, macOS treats each new version as a different app: after updating, turn **MrTyper** off and on again in **Privacy & Security → Accessibility** (or remove it with **–** and add it back).
 - Settings, presets and your script are saved to `~/Library/Application Support/com.mrtyper.desktop/mrtyper.json`.
 

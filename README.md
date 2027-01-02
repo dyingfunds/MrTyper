@@ -1,51 +1,66 @@
+<!-- The download links point at one release on purpose: they keep working after newer ones, and MrTyper offers updates when it opens. Move them forward once a new release is published. -->
+<div align="center">
+
+<img src="public/logo.svg" width="96" alt="MrTyper logo">
+
 # MrTyper
 
-**A human-paced typing companion for Windows, macOS and Linux.** Paste a script, set a tempo, and MrTyper types it into whatever window you click, with natural pauses, occasional typos and corrections, and a live view of every keystroke.
+**Types your text for you, like a person would.**<br>Paste your text, pick a speed, and MrTyper types it into any app,<br>with natural pauses, small typos and corrections.
 
-![MrTyper Type screen in dark mode](docs/preview-type-dark.png)
+<a href="https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper_3.0.0_x64-setup.exe"><img src="docs/download-windows.svg" width="340" alt="Download for Windows"></a>
+
+Free and open source · Windows 10 and 11
+
+[Download for Mac](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper_2.8.0_universal.dmg) · [Download for Linux](#linux) · [How to install](#install)
+
+<sub>On your phone? MrTyper runs on computers, so open this page on yours.</sub>
+
+![MrTyper's main screen: your text on the left, typing speed on the right](docs/preview-type-dark.png)
+
+</div>
 
 ## Install
 
-**[⬇ Download the latest release](https://github.com/dyingfunds/MrTyper/releases/latest)** and pick the file for your system:
-
-| System | File |
-| --- | --- |
-| **Windows** 10/11 | `MrTyper_…_x64-setup.exe` |
-| **macOS** 11+ (Apple Silicon and Intel) | `MrTyper_…_universal.dmg` |
-| **Arch Linux** | `mrtyper-…-x86_64.pkg.tar.zst` |
-| **Ubuntu / Debian** | `.deb` |
-| **Fedora** | `.rpm` |
-| **Any other Linux** | `.AppImage` |
-
 ### Windows
 
-1. Run `MrTyper_…_x64-setup.exe`. No administrator rights are needed.
-2. If Windows SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**. This appears because MrTyper isn't code-signed yet.
+1. **[Download MrTyper](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper_3.0.0_x64-setup.exe)** and open the file. You don't need administrator rights.
+2. If you see **"Windows protected your PC"**, click **More info**, then **Run anyway**. Windows shows this because MrTyper isn't code-signed yet.
 3. Open **MrTyper** from the Start menu.
 
-If setup shows "Error opening file for writing", see [Troubleshooting](#troubleshooting). If Windows Defender removes MrTyper, see [Known issue: Windows Defender](#known-issue-windows-defender).
+Did Windows Defender remove it? See [Known issue: Windows Defender](#known-issue-windows-defender). Any other problem? See [Troubleshooting](#troubleshooting).
 
-### macOS
+### Mac
 
-MrTyper isn't notarised by Apple, so macOS blocks the first launch. Open the `.dmg`, drag MrTyper into Applications and try to open it once. Then go to **System Settings → Privacy & Security** and click **Open Anyway**. (On macOS 15 Sequoia and later, right-click → Open no longer works.)
+For macOS 11 or later, on Apple Silicon and Intel.
 
-Full steps, including the permissions MrTyper needs to type: [macOS guide](MrTyper-macOS/README.md#install).
+1. **[Download MrTyper](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper_2.8.0_universal.dmg)**, open the file and drag MrTyper into **Applications**.
+2. Open MrTyper. macOS blocks it the first time, because it isn't notarised by Apple.
+3. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
+4. Allow **Accessibility** access when asked. MrTyper needs it to type into other apps.
+
+Stuck? The [Mac guide](MrTyper-macOS/README.md#install) has every step, including older macOS versions.
 
 ### Linux
 
-Install the package for your distro, or make the AppImage executable and run it. See the [Linux guide](MrTyper-ArchLinux/README.md) for details.
+| System | Download |
+| --- | --- |
+| **Ubuntu / Debian** | [`.deb`](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper_2.8.0_amd64.deb) |
+| **Fedora / openSUSE** | [`.rpm`](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper-2.8.0-1.x86_64.rpm) |
+| **Arch Linux** | [`.pkg.tar.zst`](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/mrtyper-2.8.0-1-x86_64.pkg.tar.zst) |
+| **Any other** | [`.AppImage`](https://github.com/dyingfunds/MrTyper/releases/download/v3.0.0/MrTyper_2.8.0_amd64.AppImage) |
 
-> **Optional:** check your download against `SHA256SUMS.txt` from the same release.
+On GNOME and KDE with Wayland, MrTyper can only type into some apps. The [Linux guide](MrTyper-ArchLinux/README.md) has the install commands and explains what works where.
 
-## Quick start
+> Every version is on the [releases page](https://github.com/dyingfunds/MrTyper/releases), with a `SHA256SUMS.txt` to check your download against.
 
-1. Paste or write a script on the **Type** tab.
-2. Set a WPM range and a head start (the countdown before typing begins).
+## How to use it
+
+1. Paste your text on the **Type** tab.
+2. Choose a typing speed and a head start (the countdown before typing begins).
 3. Press **Start typing**, or <kbd>F8</kbd> from anywhere.
-4. During the countdown, click into the window where the text should go.
-5. <kbd>F9</kbd> pauses and resumes, <kbd>F8</kbd> stops, and <kbd>Esc</kbd> is an instant emergency stop.
+4. During the countdown, click where the text should go.
 
-Fine-tune pauses, typos and other behaviour on the **Settings** tab, or start from one of the presets.
+<kbd>F9</kbd> pauses and resumes, <kbd>F8</kbd> stops, and <kbd>Esc</kbd> is an instant emergency stop. For a different typing style, pick one of the presets.
 
 ## Features
 
